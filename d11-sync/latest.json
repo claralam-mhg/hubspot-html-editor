@@ -1,7 +1,7 @@
 {
- "key": "fc65a4f9",
- "prepared": "2026-11-13T01:31:16.999Z",
- "js": "fc65a4f9",
+ "key": "0e332809",
+ "prepared": "2026-11-17T01:31:21.290Z",
+ "js": "0e332809",
  "css": null,
  "changes": [
   {
@@ -34,35 +34,17 @@
    ]
   },
   {
-   "name": "渣打國泰Mastercard",
+   "name": "DBS Eminent Visa Platinum Card",
    "ch": [
-    "獨家 line: HK$2,000 Apple Store禮品卡 → **HK$2,000 Apple Store 禮品卡**",
-    "added: HK$2,000 Apple Store 禮品卡 · HK$2,000 HKTVmall電子購物禮券",
-    "removed: HK$2,000 Apple Store禮品卡 · HK$2,000 HKTVmall 電子購物禮券"
+    "added: Philips ADD6920 RO純淨飲水機(需以指定信用卡以換購價HK$621換領) · LOJEL Cubo Large 行李箱(需以指定信用卡以換購價HK$380換領)",
+    "removed: Philips ADD6920 RO純淨飲水機 (需以指定信用卡以換購價HK$621換領) · LOJEL Cubo Large 行李箱 (需以指定信用卡以換購價HK$380換領)"
    ]
   },
   {
-   "name": "渣打國泰Mastercard - 優先理財",
+   "name": "DBS Eminent Visa Signature Card",
    "ch": [
-    "獨家 line: HK$2,000 Apple Store禮品卡 → **HK$2,000 Apple Store 禮品卡**",
-    "added: HK$2,000 Apple Store 禮品卡 · HK$2,000 HKTVmall電子購物禮券",
-    "removed: HK$2,000 Apple Store禮品卡 · HK$2,000 HKTVmall 電子購物禮券"
-   ]
-  },
-  {
-   "name": "渣打國泰Mastercard - 優先私人理財",
-   "ch": [
-    "獨家 line: HK$2,000 Apple Store禮品卡 → **HK$2,000 Apple Store 禮品卡**",
-    "added: HK$2,000 Apple Store 禮品卡 · HK$2,000 HKTVmall電子購物禮券",
-    "removed: HK$2,000 Apple Store禮品卡 · HK$2,000 HKTVmall 電子購物禮券"
-   ]
-  },
-  {
-   "name": "渣打Simply Cash Visa卡",
-   "ch": [
-    "獎賞＋迎新總價值 HK$3,199 → **HK$3,667**",
-    "added: PHILIPS 飛利浦 ADD6920 RO 純淨飲水機（需以指定信用卡以換購價HK$621換領）",
-    "removed: PHILIPS 飛利浦 ADD6920 RO 純淨飲水機 (需以指定信用卡以換購價HK$621換領)"
+    "added: Philips ADD6920 RO純淨飲水機(需以指定信用卡以換購價HK$621換領) · LOJEL Cubo Large 行李箱(需以指定信用卡以換購價HK$380換領)",
+    "removed: Philips ADD6920 RO純淨飲水機 (需以指定信用卡以換購價HK$621換領) · LOJEL Cubo Large 行李箱 (需以指定信用卡以換購價HK$380換領)"
    ]
   },
   {
@@ -92,6 +74,7 @@
   "滙豐Red信用卡: not found on the live listing — left as is."
  ],
  "warnings": [
-  "Starts 11/13 12:00: DBS Eminent (Flash) — HK$1,500 惠康購物現金券. The page follows when the product pages change."
+  "Ends 11/17 18:00: CITI CoreCard (FSR3) — HK$2,500 Apple Store 禮品卡.",
+  "Starts 11/17 18:00: CITI CoreCard (FSR4) — HK$2,500 Apple Store 禮品卡. The page follows when the product pages change."
  ]
 }
