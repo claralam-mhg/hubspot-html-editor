@@ -1,47 +1,56 @@
 {
- "key": "0e332809",
- "prepared": "2026-11-17T01:31:21.290Z",
- "js": "0e332809",
+ "key": "b7cc665b",
+ "prepared": "2026-11-19T01:31:36.045Z",
+ "js": "b7cc665b",
  "css": null,
  "changes": [
   {
    "name": "Citi Cash Back 信用卡",
    "ch": [
-    "added: Dreame D20 Ultra 機器人吸塵器和拖把",
-    "removed: Dreame D20 Ultra機器人吸塵器和拖把"
+    "added: Dyson Airwrap Co-anda2x™ 全效吹風造型器 HS09(需以指定信用卡以換購價HK$1,233換領) · Nintendo Switch 2(需以指定信用卡以換購價HK$1,180換領)",
+    "removed: Dyson Airwrap Co-anda2x™ 全效吹風造型器 HS09 (需以指定信用卡以換購價HK$1,233換領) · Nintendo Switch 2 (需以指定信用卡以換購價HK$1,180換領)"
    ]
   },
   {
    "name": "Citi Rewards 信用卡",
    "ch": [
-    "added: Dreame D20 Ultra 機器人吸塵器和拖把",
-    "removed: Dreame D20 Ultra機器人吸塵器和拖把"
+    "added: Dyson Airwrap Co-anda2x™ 全效吹風造型器 HS09(需以指定信用卡以換購價HK$1,233換領) · Nintendo Switch 2(需以指定信用卡以換購價HK$1,180換領)",
+    "removed: Dyson Airwrap Co-anda2x™ 全效吹風造型器 HS09 (需以指定信用卡以換購價HK$1,233換領) · Nintendo Switch 2 (需以指定信用卡以換購價HK$1,180換領)"
    ]
   },
   {
    "name": "Citi Rewards 銀聯信用卡",
    "ch": [
-    "added: Dreame D20 Ultra 機器人吸塵器和拖把",
-    "removed: Dreame D20 Ultra機器人吸塵器和拖把"
+    "added: Dyson Airwrap Co-anda2x™ 全效吹風造型器 HS09(需以指定信用卡以換購價HK$1,233換領) · Nintendo Switch 2(需以指定信用卡以換購價HK$1,180換領)",
+    "removed: Dyson Airwrap Co-anda2x™ 全效吹風造型器 HS09 (需以指定信用卡以換購價HK$1,233換領) · Nintendo Switch 2 (需以指定信用卡以換購價HK$1,180換領)"
    ]
   },
   {
    "name": "Citi PremierMiles 信用卡",
    "ch": [
     "獨家 line: HK$2,500 Apple Store 禮品卡 → **25,000 Max Miles 飛行里數**",
-    "added: Dreame D20 Ultra 機器人吸塵器和拖把 · PHILIPS ADD6920 RO即熱式純淨飲水機",
-    "removed: PHILIPS ADD6920 RO 即熱式純淨飲水機 · Dreame D20 Ultra機器人吸塵器和拖把"
+    "added: Dyson Airwrap Co-anda2x™ 全效吹風造型器 HS09(需以指定信用卡以換購價HK$1,233換領) · PHILIPS ADD6920 RO即熱式純淨飲水機 · Nintendo Switch 2(需以指定信用卡以換購價HK$1,180換領)",
+    "removed: PHILIPS ADD6920 RO 即熱式純淨飲水機 · Dyson Airwrap Co-anda2x™ 全效吹風造型器 HS09 (需以指定信用卡以換購價HK$1,233換領) · Nintendo Switch 2 (需以指定信用卡以換購價HK$1,180換領)"
    ]
   },
   {
    "name": "DBS Eminent Visa Platinum Card",
    "ch": [
+    "優惠期至 2026/11/20 → **2026/11/30**",
     "added: Philips ADD6920 RO純淨飲水機(需以指定信用卡以換購價HK$621換領) · LOJEL Cubo Large 行李箱(需以指定信用卡以換購價HK$380換領)",
     "removed: Philips ADD6920 RO純淨飲水機 (需以指定信用卡以換購價HK$621換領) · LOJEL Cubo Large 行李箱 (需以指定信用卡以換購價HK$380換領)"
    ]
   },
   {
    "name": "DBS Eminent Visa Signature Card",
+   "ch": [
+    "優惠期至 2026/11/20 → **2026/11/30**",
+    "added: Philips ADD6920 RO純淨飲水機(需以指定信用卡以換購價HK$621換領) · LOJEL Cubo Large 行李箱(需以指定信用卡以換購價HK$380換領)",
+    "removed: Philips ADD6920 RO純淨飲水機 (需以指定信用卡以換購價HK$621換領) · LOJEL Cubo Large 行李箱 (需以指定信用卡以換購價HK$380換領)"
+   ]
+  },
+  {
+   "name": "DBS Black World Mastercard®",
    "ch": [
     "added: Philips ADD6920 RO純淨飲水機(需以指定信用卡以換購價HK$621換領) · LOJEL Cubo Large 行李箱(需以指定信用卡以換購價HK$380換領)",
     "removed: Philips ADD6920 RO純淨飲水機 (需以指定信用卡以換購價HK$621換領) · LOJEL Cubo Large 行李箱 (需以指定信用卡以換購價HK$380換領)"
@@ -67,14 +76,16 @@
   }
  ],
  "notes": [
-  "Citi Cash Back 信用卡: the product page now says 2026/11/17, on or after the override's 2026/11/12 — the page wins. Remove the override from src-deck/sync-config.json.",
-  "Citi Rewards 信用卡: the product page now says 2026/11/17, on or after the override's 2026/11/12 — the page wins. Remove the override from src-deck/sync-config.json.",
-  "Citi Rewards 銀聯信用卡: the product page now says 2026/11/17, on or after the override's 2026/11/12 — the page wins. Remove the override from src-deck/sync-config.json.",
-  "Citi PremierMiles 信用卡: the product page now says 2026/11/17, on or after the override's 2026/11/12 — the page wins. Remove the override from src-deck/sync-config.json.",
+  "Citi Cash Back 信用卡: the product page now says 2026/11/24, on or after the override's 2026/11/12 — the page wins. Remove the override from src-deck/sync-config.json.",
+  "Citi Rewards 信用卡: the product page now says 2026/11/24, on or after the override's 2026/11/12 — the page wins. Remove the override from src-deck/sync-config.json.",
+  "Citi Rewards 銀聯信用卡: the product page now says 2026/11/24, on or after the override's 2026/11/12 — the page wins. Remove the override from src-deck/sync-config.json.",
+  "Citi PremierMiles 信用卡: the product page now says 2026/11/24, on or after the override's 2026/11/12 — the page wins. Remove the override from src-deck/sync-config.json.",
   "滙豐Red信用卡: not found on the live listing — left as is."
  ],
  "warnings": [
-  "Ends 11/17 18:00: CITI CoreCard (FSR3) — HK$2,500 Apple Store 禮品卡.",
-  "Starts 11/17 18:00: CITI CoreCard (FSR4) — HK$2,500 Apple Store 禮品卡. The page follows when the product pages change."
+  "Starts 11/20 12:00: SCB CX T012 R2 (FSR2) — HK$2,000 惠康購物現金券. The page follows when the product pages change.",
+  "Starts 11/20 12:00: SCB SimplyCash R2 (FSR2) — HK$1,500 惠康購物現金券. The page follows when the product pages change.",
+  "Ends 11/20 18:00: DBS Eminent (Flash) — HK$1,500 惠康購物現金券.",
+  "Not on the product page yet: DBS Black World Mastercard® — the sheet has DBS BWM & EM BAU (HK$800 Trip.com 電子禮券) running now. Check with BD before changing anything."
  ]
 }
