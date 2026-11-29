@@ -1,7 +1,7 @@
 {
- "key": "b7cc665b",
- "prepared": "2026-11-19T01:31:36.045Z",
- "js": "b7cc665b",
+ "key": "83d246e4",
+ "prepared": "2026-11-29T23:30:30.126Z",
+ "js": "83d246e4",
  "css": null,
  "changes": [
   {
@@ -28,64 +28,72 @@
   {
    "name": "Citi PremierMiles 信用卡",
    "ch": [
-    "獨家 line: HK$2,500 Apple Store 禮品卡 → **25,000 Max Miles 飛行里數**",
+    "獨家 line: HK$2,400 現金回贈(經轉數快) → **25,000 Max Miles 飛行里數**",
     "added: Dyson Airwrap Co-anda2x™ 全效吹風造型器 HS09(需以指定信用卡以換購價HK$1,233換領) · PHILIPS ADD6920 RO即熱式純淨飲水機 · Nintendo Switch 2(需以指定信用卡以換購價HK$1,180換領)",
     "removed: PHILIPS ADD6920 RO 即熱式純淨飲水機 · Dyson Airwrap Co-anda2x™ 全效吹風造型器 HS09 (需以指定信用卡以換購價HK$1,233換領) · Nintendo Switch 2 (需以指定信用卡以換購價HK$1,180換領)"
    ]
   },
   {
-   "name": "DBS Eminent Visa Platinum Card",
+   "name": "渣打國泰Mastercard",
    "ch": [
-    "優惠期至 2026/11/20 → **2026/11/30**",
-    "added: Philips ADD6920 RO純淨飲水機(需以指定信用卡以換購價HK$621換領) · LOJEL Cubo Large 行李箱(需以指定信用卡以換購價HK$380換領)",
-    "removed: Philips ADD6920 RO純淨飲水機 (需以指定信用卡以換購價HK$621換領) · LOJEL Cubo Large 行李箱 (需以指定信用卡以換購價HK$380換領)"
+    "獎賞＋迎新總價值 HK$4,288 → **HK$6,993**",
+    "added: DELONGHI La Specialista Arte 半自動咖啡機 EC9155(需以指定信用卡以換購價HK$825換領)",
+    "removed: DELONGHI La Specialista Arte 半自動咖啡機 EC9155 (需以指定信用卡以換購價HK$825換領)"
    ]
   },
   {
-   "name": "DBS Eminent Visa Signature Card",
+   "name": "渣打國泰Mastercard - 優先理財",
    "ch": [
-    "優惠期至 2026/11/20 → **2026/11/30**",
-    "added: Philips ADD6920 RO純淨飲水機(需以指定信用卡以換購價HK$621換領) · LOJEL Cubo Large 行李箱(需以指定信用卡以換購價HK$380換領)",
-    "removed: Philips ADD6920 RO純淨飲水機 (需以指定信用卡以換購價HK$621換領) · LOJEL Cubo Large 行李箱 (需以指定信用卡以換購價HK$380換領)"
+    "獎賞＋迎新總價值 HK$4,288 → **HK$6,993**",
+    "added: DELONGHI La Specialista Arte 半自動咖啡機 EC9155(需以指定信用卡以換購價HK$825換領)",
+    "removed: DELONGHI La Specialista Arte 半自動咖啡機 EC9155 (需以指定信用卡以換購價HK$825換領)"
    ]
   },
   {
-   "name": "DBS Black World Mastercard®",
+   "name": "渣打國泰Mastercard - 優先私人理財",
    "ch": [
-    "added: Philips ADD6920 RO純淨飲水機(需以指定信用卡以換購價HK$621換領) · LOJEL Cubo Large 行李箱(需以指定信用卡以換購價HK$380換領)",
-    "removed: Philips ADD6920 RO純淨飲水機 (需以指定信用卡以換購價HK$621換領) · LOJEL Cubo Large 行李箱 (需以指定信用卡以換購價HK$380換領)"
+    "獎賞＋迎新總價值 HK$4,288 → **HK$6,993**",
+    "added: DELONGHI La Specialista Arte 半自動咖啡機 EC9155(需以指定信用卡以換購價HK$825換領)",
+    "removed: DELONGHI La Specialista Arte 半自動咖啡機 EC9155 (需以指定信用卡以換購價HK$825換領)"
+   ]
+  },
+  {
+   "name": "渣打Simply Cash Visa卡",
+   "ch": [
+    "獎賞＋迎新總價值 HK$3,200 → **HK$3,667**",
+    "added: PHILIPS 飛利浦 ADD6920 RO 純淨飲水機（需以指定信用卡以換購價HK$621換領）",
+    "removed: PHILIPS 飛利浦 ADD6920 RO 純淨飲水機 (需以指定信用卡以換購價HK$621換領)"
    ]
   },
   {
    "name": "Mox 信用卡 (CashBack)",
    "ch": [
+    "申請 link apply/9804 → **apply/9924** (the old form is closed when its offer ends)",
     "推廣碼 MOXFLASHMH2 removed",
-    "獨家 line: HK$500 現金回贈 (經轉數快) (由MoneyHero送出) +HK$1,800現金獎賞 (由 Mox 送出) + 1% 基本簽賬CashBack MoneyHero獨家迎新優惠（需使用指定邀請碼「MOXPHONEMH」） 或 ^HK$500 現金回贈 (經轉數快) (由MoneyHero送出) + HK$1,000現金獎賞 (由 Mox 送出) MoneyHero獨家迎新優惠（需使用指定邀請碼「MOXFLASHMH2」） → **^HK$500 現金回贈 (經轉數快) (由MoneyHero送出) + HK$400現金獎賞 (由 Mox 送出)**",
-    "added: ^HK$500 現金回贈 (經轉數快) (由MoneyHero送出) + HK$400現金獎賞 (由 Mox 送出) · HK$500 現金回贈 (經轉數快) (由MoneyHero送出) +HK$1,800現金獎賞 (由 Mox 送出) + 1% 基本簽賬CashBack · ^HK$500 現金回贈 (經轉數快) (由MoneyHero送出) + HK$1,000現金獎賞 (由 Mox 送出)",
+    "獎賞＋迎新總價值 HK$2,800 → **HK$2,900**",
+    "獨家 line: HK$500 現金回贈 (經轉數快) (由MoneyHero送出) +HK$1,800現金獎賞 (由 Mox 送出) + 1% 基本簽賬CashBack MoneyHero獨家迎新優惠（需使用指定邀請碼「MOXPHONEMH」） 或 ^HK$500 現金回贈 (經轉數快) (由MoneyHero送出) + HK$1,000現金獎賞 (由 Mox 送出) MoneyHero獨家迎新優惠（需使用指定邀請碼「MOXFLASHMH2」） → **HK$600 現金回贈 (經轉數快) (由MoneyHero送出) +HK$1,800現金獎賞 (由 Mox 送出) + 1% 基本簽賬CashBack**",
+    "added: HK$600 現金回贈 (經轉數快) (由MoneyHero送出) +HK$1,800現金獎賞 (由 Mox 送出) + 1% 基本簽賬CashBack · ^HK$600 現金回贈 (經轉數快) (由MoneyHero送出) + HK$1,000現金獎賞 (由 Mox 送出) · ^HK$500 現金回贈 (經轉數快) (由MoneyHero送出) + HK$400現金獎賞 (由 Mox 送出)",
     "removed: HK$500 現金回贈 (經轉數快) (由MoneyHero送出) +HK$1,800現金獎賞 (由 Mox 送出) + 1% 基本簽賬CashBack MoneyHero獨家迎新優惠（需使用指定邀請碼「MOXPHONEMH」） 或 ^HK$500 現金回贈 (經轉數快) (由MoneyHero送出) + HK$1,000現金獎賞 (由 Mox 送出) MoneyHero獨家迎新優惠（需使用指定邀請碼「MOXFLASHMH2」）"
    ]
   },
   {
    "name": "Mox 信用卡 （「亞洲萬里通」）",
    "ch": [
+    "申請 link apply/9808 → **apply/9925** (the old form is closed when its offer ends)",
     "推廣碼 MOXFLASHMH2 removed",
-    "獨家 line: HK$500 現金回贈 (經轉數快) (由MoneyHero送出) +HK$1,800現金獎賞 (由 Mox 送出) + 1% 基本簽賬CashBack MoneyHero獨家迎新優惠（需使用指定邀請碼「MOXPHONEMH」） 或 ^HK$500 現金回贈 (經轉數快) (由MoneyHero送出) + HK$1,000現金獎賞 (由 Mox 送出) MoneyHero獨家迎新優惠（需使用指定邀請碼「MOXFLASHMH2」） → **^HK$500 現金回贈 (經轉數快) (由MoneyHero送出) + HK$400現金獎賞 (由 Mox 送出)**",
-    "added: ^HK$500 現金回贈 (經轉數快) (由MoneyHero送出) + HK$400現金獎賞 (由 Mox 送出) · HK$500 現金回贈 (經轉數快) (由MoneyHero送出) +HK$1,800現金獎賞 (由 Mox 送出) + 1% 基本簽賬CashBack · ^HK$500 現金回贈 (經轉數快) (由MoneyHero送出) + HK$1,000現金獎賞 (由 Mox 送出)",
+    "獎賞＋迎新總價值 HK$2,800 → **HK$2,900**",
+    "獨家 line: HK$500 現金回贈 (經轉數快) (由MoneyHero送出) +HK$1,800現金獎賞 (由 Mox 送出) + 1% 基本簽賬CashBack MoneyHero獨家迎新優惠（需使用指定邀請碼「MOXPHONEMH」） 或 ^HK$500 現金回贈 (經轉數快) (由MoneyHero送出) + HK$1,000現金獎賞 (由 Mox 送出) MoneyHero獨家迎新優惠（需使用指定邀請碼「MOXFLASHMH2」） → **HK$600 現金回贈 (經轉數快) (由MoneyHero送出) +HK$1,800現金獎賞 (由 Mox 送出) + 1% 基本簽賬CashBack**",
+    "added: HK$600 現金回贈 (經轉數快) (由MoneyHero送出) +HK$1,800現金獎賞 (由 Mox 送出) + 1% 基本簽賬CashBack · ^HK$600 現金回贈 (經轉數快) (由MoneyHero送出) + HK$1,000現金獎賞 (由 Mox 送出) · ^HK$500 現金回贈 (經轉數快) (由MoneyHero送出) + HK$400現金獎賞 (由 Mox 送出)",
     "removed: HK$500 現金回贈 (經轉數快) (由MoneyHero送出) +HK$1,800現金獎賞 (由 Mox 送出) + 1% 基本簽賬CashBack MoneyHero獨家迎新優惠（需使用指定邀請碼「MOXPHONEMH」） 或 ^HK$500 現金回贈 (經轉數快) (由MoneyHero送出) + HK$1,000現金獎賞 (由 Mox 送出) MoneyHero獨家迎新優惠（需使用指定邀請碼「MOXFLASHMH2」）"
    ]
   }
  ],
  "notes": [
-  "Citi Cash Back 信用卡: the product page now says 2026/11/24, on or after the override's 2026/11/12 — the page wins. Remove the override from src-deck/sync-config.json.",
-  "Citi Rewards 信用卡: the product page now says 2026/11/24, on or after the override's 2026/11/12 — the page wins. Remove the override from src-deck/sync-config.json.",
-  "Citi Rewards 銀聯信用卡: the product page now says 2026/11/24, on or after the override's 2026/11/12 — the page wins. Remove the override from src-deck/sync-config.json.",
-  "Citi PremierMiles 信用卡: the product page now says 2026/11/24, on or after the override's 2026/11/12 — the page wins. Remove the override from src-deck/sync-config.json.",
+  "Citi Cash Back 信用卡: the product page now says 2026/11/30, on or after the override's 2026/11/12 — the page wins. Remove the override from src-deck/sync-config.json.",
+  "Citi Rewards 信用卡: the product page now says 2026/11/30, on or after the override's 2026/11/12 — the page wins. Remove the override from src-deck/sync-config.json.",
+  "Citi Rewards 銀聯信用卡: the product page now says 2026/11/30, on or after the override's 2026/11/12 — the page wins. Remove the override from src-deck/sync-config.json.",
+  "Citi PremierMiles 信用卡: the product page now says 2026/11/30, on or after the override's 2026/11/12 — the page wins. Remove the override from src-deck/sync-config.json.",
   "滙豐Red信用卡: not found on the live listing — left as is."
  ],
- "warnings": [
-  "Starts 11/20 12:00: SCB CX T012 R2 (FSR2) — HK$2,000 惠康購物現金券. The page follows when the product pages change.",
-  "Starts 11/20 12:00: SCB SimplyCash R2 (FSR2) — HK$1,500 惠康購物現金券. The page follows when the product pages change.",
-  "Ends 11/20 18:00: DBS Eminent (Flash) — HK$1,500 惠康購物現金券.",
-  "Not on the product page yet: DBS Black World Mastercard® — the sheet has DBS BWM & EM BAU (HK$800 Trip.com 電子禮券) running now. Check with BD before changing anything."
- ]
+ "warnings": []
 }
