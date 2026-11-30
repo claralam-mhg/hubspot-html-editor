@@ -349,6 +349,73 @@
       }
     },
     {
+      /* Personal Accident 個人意外 (new vertical, added 2026-11-30). Built in projects/mh_pa, forked from VHIS:
+         same DATA.products shape, but one price per age × OCCUPATION class (no deductibles, no gender/smoking),
+         and a 醫療保障 filter (planType). Module 01 (fonts) goes in Page Settings › Head HTML, as on VHIS.
+         ⚠ liveUrl / hubspotPage are the planned values until Clara confirms the slug; the snapshot job just
+         records a 404 until the page is published, and PCT pastes modules instead. */
+      key: 'pa', label: 'PA 個人意外', status: 'live',
+      liveUrl: 'https://www.moneyhero.com.hk/zh/insurance/personal-accident',
+      hubspotPage: 'Personal Accident 個人意外 — 繁中',
+      shortcuts: [
+        { label: 'Premiums', file: '08 product data', tab: '@premiums' },
+        { label: 'Ranking & offers', file: '08 product data', tab: 'products' },
+        { label: 'Tags', file: '08 product data', tab: '@tags' },
+        { label: 'Logos', file: '09 behaviour', tab: 'LOGOS' }
+      ],
+      modules: [
+        { file: '02 styles', editor: 'code', fingerprint: 'MODULE 02 —', find: 'MODULE 02 — Styles', what: 'Colours, spacing, layout. Code only — check the preview on phone and desktop.' },
+        { file: '03 hero', editor: 'content', fingerprint: 'MODULE 03 —', find: 'MODULE 03 — Hero', what: 'Hero heading and intro' },
+        { file: '05 results + products', editor: 'content', fingerprint: 'MODULE 05 —', find: 'MODULE 05 — Results bar + sidebar + product list', what: 'Results bar, filters (投保年齡, 職業類別, 醫療保障, 保險公司) and the product list container' },
+        { file: '07 overlays', editor: 'content', fingerprint: 'MODULE 07 —', find: 'MODULE 07 — Tooltip, compare tray', what: 'Tooltip, compare tray, compare pop-up, filter sheet' },
+        { file: '08 product data', editor: 'products', fingerprint: 'MODULE 08 —', find: 'MODULE 08 — Product data', what: 'Ranking, plan names, 醫療保障 type, tags, offers, codes, offer end dates, apply links, premiums',
+          vars: [{ v: '@tags', title: 'Tags 標籤', kind: 'productTags', field: 'tags' },
+            { v: '@premiums', title: 'Premiums 保費', kind: 'productRates', path: 'premiums', discPath: 'discount.prices', tiersPath: 'deductibleTiers',
+              priceLabel: '保費 Premium (HK$/yr)', groupLabel: '職業類別 Occupation',
+              hint: 'Annual premium in HK$ by age, for the occupation class chosen above. An empty box means the plan is not offered for that age and occupation (PRODUCT NOT SHOWN): the page hides the plan there. To stop offering a plan at an age, use "Edit code directly".',
+              // the Premium sheet lists ages 18-80 for each occupation in this order; a pasted column runs on into the next class
+              groupOrder: ['家庭主婦或退休人士', '文職', '戶外工作 (非體力勞動工作)', '少量體力勞動工作', '體力勞動工作', '高危工作'],
+              excel: { expect: ['pa'], how: 'In the Personal Accident RP Product Details Excel, open the "Premium" sheet, click the corner above row 1 to select the whole sheet, copy, and paste below. Plans are matched by the name in row 2.' } }],
+          note: 'Coverage rows, policy documents and new plans → "Edit code directly". This module is long code, so the form is the easier way in.' },
+        { file: '09 behaviour', editor: 'scripts', fingerprint: 'MODULE 09 —', find: 'MODULE 09 — Behaviour', what: 'Provider logos. The rest is page behaviour.',
+          vars: [{ v: 'LOGOS', title: 'Provider logos', kind: 'map', hint: 'One https:// logo per provider, shown on every card of that provider.' }] }
+      ],
+      overriddenIds: {},
+      data: {
+        moduleLabel: 'PA product data',
+        // edited with "Edit code directly" (as on VHIS): the coverage table, 更多資料, policy documents,
+        // the single price tier and the discount block. Listed so a test catches any new field the form lacks.
+        codeOnly: ['providerId', 'insurer', 'coverage', 'moreInfo', 'docs', 'deductibleTiers', 'discount', 'rank'],
+        arrayVar: 'DATA', arrayPath: 'products', quote: '"',
+        productLabel: function (d) { return d.name || d.id; },
+        productSub: function (d) { return d.insurer + (d.planType ? ' · ' + d.planType : ''); },
+        logo: function () { return null; },
+        // Page (module 09 getFiltered): rank first (no rank = last), then the order in DATA.products — not by name.
+        rank: { field: 'rank' }, rankOnly: true,
+        displayOrder: function (list) {
+          return list.map(function (d, i) { return { d: d, i: i }; }).sort(function (a, b) {
+            var ra = a.d.rank == null ? Infinity : a.d.rank, rb = b.d.rank == null ? Infinity : b.d.rank; return ra - rb || a.i - b.i;
+          }).map(function (x) { return x.d; });
+        },
+        fields: [
+          { path: 'name', label: '計劃名稱', group: 'Product', type: 'text' },
+          { path: 'planType', label: '醫療保障 Medical cover (filter)', group: 'Product', type: 'select', options: [
+            { value: '需要醫療保障', label: '需要醫療保障 With medical cover' }, { value: '不需要醫療保障', label: '不需要醫療保障 Without medical cover' }] },
+          { path: 'tags', label: 'Tags 標籤', group: 'Product', type: 'strtags' },
+          { path: 'offer.text', label: '優惠內容', group: 'Offer', type: 'textarea' },
+          { path: 'offer.code', label: '優惠碼 Promo code', group: 'Offer', type: 'text-null', pattern: '^[A-Za-z0-9_-]*$', patternMsg: 'Letters, numbers, - and _ only', hint: 'Leave empty if there is no code.' },
+          { path: 'offer.end', label: '優惠截止 Offer ends (YYYY-MM-DD)', group: 'Offer', type: 'text-null', pattern: '^(\\d{4}-\\d{2}-\\d{2})?$', patternMsg: 'Use YYYY-MM-DD, e.g. 2026-11-30', hint: 'The offer hides after this date.' },
+          { path: 'url', label: '投保連結 Apply link', group: 'Link', type: 'url', hint: 'Full https:// link from the provider. Until it is filled in, the card shows 投保連結待提供.' },
+          { path: 'premiums', label: 'Premium', type: 'table', hidden: true }
+        ],
+        tableFields: ['premiums', 'discount.prices'],
+        required: ['id', 'providerId', 'insurer', 'name'],
+        urlFields: ['url'],
+        enums: { planType: ['需要醫療保障', '不需要醫療保障'] },
+        expiryFields: ['offer.end']
+      }
+    },
+    {
       /* D11 CC campaign (雙11手速王爭霸戰, 2026-11-04 → 11-30). Not a HubSpot module: the card list lives in
          the hosted d11-game-deck.js (var CARDS), which the page draws the cards and 獎賞詳情 pop-ups from.
          PCT loads the live file, edits, downloads the new file, replaces it in HubSpot Files and bumps ?v=

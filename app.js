@@ -484,13 +484,16 @@
   // VHIS: premiums[age][group] = one price per deductible level, plus the first-year discounted table
   function renderProductRates(s, v) {
     var c = cfg(), ids = s.order; s.vp = s.vp && ids.indexOf(s.vp) >= 0 ? s.vp : ids[0];
-    var d = curData(s, s.vp), table = get(d, v.path) || {}, ages = Object.keys(table), groups = ages.length ? Object.keys(table[ages[0]]) : [];
+    var d = curData(s, s.vp), table = get(d, v.path) || {}, ages = Object.keys(table), groups = [];
+    // every group any age has (PA: a plan can take an occupation at some ages only), in the sheet's order
+    ages.forEach(function (a) { Object.keys(table[a] || {}).forEach(function (g) { if (groups.indexOf(g) < 0) groups.push(g); }); });
+    if (v.groupOrder) groups.sort(function (a, b) { var x = v.groupOrder.indexOf(a), y = v.groupOrder.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
     s.vg = groups.indexOf(s.vg) >= 0 ? s.vg : groups[0];
-    var tiers = (get(d, v.tiersPath) || []).map(function (t) { return t.label || ('HK$' + t.amount); }), hasDisc = !!get(d, v.discPath);
+    var tiers = (get(d, v.tiersPath) || []).map(function (t) { return v.priceLabel || t.label || ('HK$' + t.amount); }), hasDisc = !!get(d, v.discPath);
     var h = '<div class="card"><div class="row" style="align-items:flex-end">' +
       '<div class="field" style="flex:2;min-width:220px"><label>Plan</label><select id="vp">' + ids.map(function (id) { return '<option value="' + esc(id) + '"' + (id === s.vp ? ' selected' : '') + '>' + esc(c.productLabel(curData(s, id))) + '</option>'; }).join('') + '</select></div>' +
-      '<div class="field" style="flex:1;min-width:160px"><label>Group</label><select id="vg">' + groups.map(function (g) { return '<option' + (g === s.vg ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select></div></div>';
-    h += '<p class="hint">Annual premium in HK$ by age, one column per deductible level.' + (hasDisc ? ' "First year" is the discounted first-year premium shown on the card.' : '') + '</p>';
+      '<div class="field" style="flex:1;min-width:160px"><label>' + esc(v.groupLabel || 'Group') + '</label><select id="vg">' + groups.map(function (g) { return '<option' + (g === s.vg ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select></div></div>';
+    h += '<p class="hint">' + (v.hint ? esc(v.hint) : 'Annual premium in HK$ by age, one column per deductible level.') + (hasDisc ? ' "First year" is the discounted first-year premium shown on the card.' : '') + '</p>';
     h += '<div class="tablewrap" style="max-height:560px;overflow:auto"><table class="rates"><thead><tr><th>Age</th>' + tiers.map(function (t) { return '<th>' + esc(t) + '</th>' + (hasDisc ? '<th>' + esc(t) + ' · first year</th>' : ''); }).join('') + '</tr></thead><tbody>';
     ages.forEach(function (a) {
       var p1 = v.path + '.' + a + '.' + s.vg, p2 = v.discPath + '.' + a + '.' + s.vg;
@@ -524,7 +527,7 @@
   function excelPanel(s, v) {
     if (!v.excel) return '';
     var x = s.xl && s.xl.v === v.v ? s.xl : null, h = '<div class="card xl"><h2>Paste the Excel sheet</h2><p class="hint">' + esc(v.excel.how) + '</p>' +
-      (v.kind === 'productRates' ? '<p class="hint"><b>Copied just the numbers?</b> Click the cell in the table below where the first number goes and paste there (Cmd+V). A whole column from the sheet fills all four groups.</p>' : '');
+      (v.kind === 'productRates' ? '<p class="hint"><b>Copied just the numbers?</b> Click the cell in the table below where the first number goes and paste there (Cmd+V). A whole column from the sheet fills ' + (v.groupOrder ? 'every ' + esc((v.groupLabel || 'group').split(' ')[0]) + ' in the sheet\'s order' : 'all four groups') + '.</p>' : '');
     var boxes = v.excel.two ? [{ which: 'premium', label: '1. "Premium" sheet' }, { which: 'discount', label: '2. "Discounted Premium" sheet' }] : [{ which: 'premium', label: '' }];
     boxes.forEach(function (b) {
       h += (b.label ? '<h3>' + esc(b.label) + '</h3>' : '') + '<textarea class="code" style="min-height:70px" data-xltext="' + b.which + '" placeholder="Paste the whole sheet here…"></textarea>' +

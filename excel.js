@@ -7,6 +7,7 @@
      ci     CI "Premium": provider row / ORIGINAL-DISCOUNTED row / Age | Gender | Smoking | Policy Length | <plan> …
      vhis   VHIS "Premium" and "Discounted Premium": provider row / plan row / Age | Gender | Smoking | <deductible> …
      osi    OSI "Sheet1": one row per plan — 保險計劃 | Badge | Link | … | 保費 | Discounted Price
+     pa     Personal Accident "Premium": provider row / plan row / Age | Occupation | <plan> … (2026-11-30)
 
    Rounding and empty-cell rules copy the scripts that built the live data from these
    same sheets (mh_ci_page / mh_vhis docs/source/extract-excel.py), so importing the
@@ -115,6 +116,7 @@
     var h = headerRow(rows, ['age', 'gender', 'smoking']);
     if (h >= 0 && rows[h].some(function (c) { return /墊底費|deductible/i.test(c); })) return 'vhis';
     if (headerRow(rows, ['保險計劃', '保費']) >= 0) return 'osi';
+    if (headerRow(rows, ['age', 'occupation']) >= 0) return 'pa';
     return null;
   }
 
@@ -247,6 +249,27 @@
     return res;
   }
 
+  /* Personal Accident: plans across (one price column each), rows = age × occupation class.
+     Mirrors mh_pa/docs/source/extract-excel.py: a number is the price (.5 kept, not rounded);
+     "PRODUCT NOT SHOWN" or blank means the plan does not take that age / occupation. */
+  function importPA(rows, products) {
+    var res = result('pa'), h = headerRow(rows, ['age', 'occupation']), N = rows[h - 1] || [], seen = {}, groups = [];
+    for (var c = 2; c < N.length; c++) if (N[c]) groups.push({ name: N[c], col: c });
+    groups.forEach(function (g) { g.m = matchName(g.name, products, providerAt(rows[h - 2], g.col)); });
+    oneEach(groups, res);
+    groups.forEach(function (g) { noteMatch(res, seen, g.name, g.m, products); });
+    rows.slice(h + 1).forEach(function (r) {
+      var age = intAge(r[0]), occ = String(r[1] || '').trim(); if (!age || !occ) return;
+      groups.forEach(function (g) {
+        if (!g.m) return;
+        var path = 'premiums.' + age + '.' + occ, v = num(r[g.col]);
+        if (v === null || isNaN(v)) { res.edits.push({ kind: 'field', id: g.m.id, path: path, value: null, hide: true }); return; }
+        res.edits.push({ kind: 'field', id: g.m.id, path: path, value: [Math.round(v * 100) / 100] });
+      });
+    });
+    return res;
+  }
+
   function importSheet(text, products, opts) {
     var rows = parseTSV(text), f = detect(rows);
     if (!f) {
@@ -256,8 +279,8 @@
         : 'This looks like just the numbers. The tool needs the whole sheet, because the Product, Age, Gender and Smoking columns tell it where each number goes. Click the corner above row 1 in Excel, copy, and paste again.' };
       return { error: 'This does not look like one of the RP Product Details sheets. Select the whole sheet in Excel (click the corner above row 1), copy, and paste again. Or paste just the numbers straight into the table below.' };
     }
-    if (opts.expect && opts.expect.indexOf(f) < 0) return { error: 'This looks like a different sheet (' + ({ long: 'a Life premium sheet', ci: 'the CI Premium sheet', vhis: 'a VHIS premium sheet', osi: 'the OSI sheet' })[f] + '). Paste the premium sheet for this page.' };
-    return ({ long: importLong, ci: importCI, vhis: importVHIS, osi: importOSI })[f](rows, products, opts);
+    if (opts.expect && opts.expect.indexOf(f) < 0) return { error: 'This looks like a different sheet (' + ({ long: 'a Life premium sheet', ci: 'the CI Premium sheet', vhis: 'a VHIS premium sheet', osi: 'the OSI sheet', pa: 'the Personal Accident Premium sheet' })[f] + '). Paste the premium sheet for this page.' };
+    return ({ long: importLong, ci: importCI, vhis: importVHIS, osi: importOSI, pa: importPA })[f](rows, products, opts);
   }
 
   /* ===== VHIS: build a new plan from the Product Details sheet (+ Premium / Discounted Premium) =====

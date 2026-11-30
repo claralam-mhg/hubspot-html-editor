@@ -811,5 +811,79 @@ console.log('\nOSI rewards 獎賞 (filter + card accordion, 2026-11-30)');
   });
 }
 
+console.log('\nPA 個人意外 (new vertical, 2026-11-30)');
+{
+  const X = require('./excel.js');
+  const page = PAGES.find(p => p.key === 'pa'), pc = page.data, dir = path.join(here, 'fixtures/pa-2026-11-06');
+  const files = fs.readdirSync(dir).sort(), mods = Object.fromEntries(files.map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8')]));
+  // wrapped the way HubSpot serves each custom-HTML module, so the snapshot finder sees a real page
+  const all = files.map(f => '<div class="hs_cos_wrapper" data-hs-cos-general-type="widget" data-hs-cos-type="module">' + mods[f] + '</div></div><!--end widget-span -->').join('\n'), PD = mods['08-product-data.html'], BH = mods['09-scripts.html'];
+  const pdm = page.modules.find(m => m.editor === 'products'), bhm = page.modules.find(m => m.file === '09 behaviour');
+  const D = E.load(PD, pc), browser = runModule(PD).DATA.products, get = (o, p) => p.split('.').reduce((x, k) => x == null ? x : x[k], o);
+  const st = (fields, extra = {}) => ({ mode: 'form', original: PD, doc: D, order: D.records.map(r => r.id), fields, base: PD, vedits: {}, ...extra });
+  t('page is listed and every module is found exactly once in the built page', () => {
+    assert(page.status === 'live', 'status');
+    page.modules.forEach(m => { const r = M.liveModuleCode(all, m.fingerprint); assert(r.code, m.file + ': ' + (r.error || 'not found')); });
+  });
+  t('every module passes the safety check unchanged and loads in its editor', () => {
+    page.modules.forEach(m => { const code = M.liveModuleCode(all, m.fingerprint).code; assert(M.safety(code, code).ok, m.file);
+      (m.vars || []).filter(v => v.v[0] !== '@' && !v.optional).forEach(v => assert(M.readVar(code, v.v), m.file + ' ' + v.v)); });
+  });
+  t('parser reads the same 15 plans the browser sees; no-op build is byte-identical', () => {
+    eq(D.records.length, 15); eq(JSON.stringify(D.records.map(r => r.data)), JSON.stringify(browser)); eq(E.build(D, {}), PD);
+    const c = E.check(PD, PD, pc); assert(c.ok, c.errors.join('; '));
+  });
+  t('every plan field is in the form or listed as code-only (id locked)', () => {
+    const known = pc.fields.map(f => f.path.split('.')[0]).concat(pc.codeOnly, ['id']);
+    eq([...new Set(D.records.flatMap(r => Object.keys(r.data)))].filter(k => !known.includes(k)).join(), '');
+  });
+  t('ranking follows the page: rank first, then the data order', () => {
+    eq(pc.displayOrder(browser).map(d => d.id).join(), browser.map(d => d.id).join(), 'no ranks yet → data order');
+    const ranked = browser.map((d, i) => i === 5 ? Object.assign({}, d, { rank: 1 }) : d);
+    eq(pc.displayOrder(ranked)[0].id, browser[5].id);
+  });
+  const id = 'fwd-mysafe';
+  t('apply link, 醫療保障 type, offer, tags → browser sees them, checks pass', () => {
+    const o = E.build(D, { fields: { [id]: { url: 'https://www.fwd.com.hk/pa?utm_source=moneyhero', planType: '不需要醫療保障', 'offer.text': '經MoneyHero投保享9折', 'offer.code': 'MHPA10', 'offer.end': '2026-12-31', tags: ['人氣之選'] } } });
+    const p = runModule(o).DATA.products.find(x => x.id === id);
+    eq(p.url, 'https://www.fwd.com.hk/pa?utm_source=moneyhero'); eq(p.planType, '不需要醫療保障'); eq(p.offer.code, 'MHPA10'); eq(p.tags.join(), '人氣之選');
+    const c = E.check(PD, o, pc); assert(c.ok, c.errors.join('; '));
+  });
+  t('unknown 醫療保障 value or an http:// link → blocked', () => {
+    assert(!E.check(PD, E.build(D, { fields: { [id]: { planType: '其他' } } }), pc).ok, 'planType');
+    assert(!E.check(PD, E.build(D, { fields: { [id]: { url: 'http://x.com' } } }), pc).ok, 'url');
+  });
+  t('a premium cell edit → browser sees it, only that plan changes', () => {
+    const o = E.build(D, { fields: { [id]: { 'premiums.30.文職': [888] } } }), p = runModule(o).DATA.products;
+    eq(p.find(x => x.id === id).premiums['30']['文職'][0], 888);
+    eq(JSON.stringify(p.filter(x => x.id !== id)), JSON.stringify(browser.filter(x => x.id !== id)));
+    const r = R.review(page, pdm, st({ [id]: { 'premiums.30.文職': [888] } })); assert(r.res.ok, r.res.errors.join('; '));
+  });
+  t('provider logos are an editable table in module 09', () => {
+    const o = M.applyVars(BH, [{ v: 'LOGOS', path: 'fwd', value: 'https://example.com/fwd.svg' }]);
+    eq(M.readVar(o, 'LOGOS').data.fwd, 'https://example.com/fwd.svg'); eq(E.lineDiff(BH, o).length, 2);
+    const r = R.review(page, bhm, { mode: 'form', original: BH, base: BH, vedits: { 'LOGOS|fwd': { v: 'LOGOS', path: 'fwd', value: 'https://example.com/fwd.svg' } } }); assert(r.res.ok, r.res.errors.join());
+  });
+  const prods = D.records.map(r => ({ id: r.id, names: [pc.productLabel(r.data)], aliases: [], provider: [r.data.insurer, r.data.providerId], tiers: 1 }));
+  t('the Excel "Premium" sheet the page was built from → recognised, every plan matched, 0 changes', () => {
+    const res = X.importSheet(fs.readFileSync(path.join(here, 'fixtures/excel/pa-premium.tsv'), 'utf8'), prods, { expect: ['pa'] });
+    assert(!res.error, res.error); eq(res.format, 'pa'); eq(res.matches.length, 15, JSON.stringify(res.unmatched));
+    const by = Object.fromEntries(D.records.map(r => [r.id, r.data]));
+    let same = 0, change = 0, hideShown = 0;
+    res.edits.forEach(e => { const c = get(by[e.id], e.path); if (e.hide) { if (c !== undefined) hideShown++; return; } if (c === undefined) return; JSON.stringify(c) === JSON.stringify(e.value) ? same++ : change++; });
+    eq(change, 0); eq(hideShown, 0, 'PRODUCT NOT SHOWN cells are absent on the page'); assert(same > 2000, 'same ' + same);
+  });
+  t('a changed price in the sheet → exactly that change; .5 prices are kept, not rounded', () => {
+    const tsv = fs.readFileSync(path.join(here, 'fixtures/excel/pa-premium.tsv'), 'utf8').split('\n');
+    const row = tsv.findIndex(l => /^30\t文職\t/.test(l)), cells = tsv[row].split('\t'); cells[2] = '1777.5'; tsv[row] = cells.join('\t');
+    const res = X.importSheet(tsv.join('\n'), prods, { expect: ['pa'] }), by = Object.fromEntries(D.records.map(r => [r.id, r.data]));
+    const ch = res.edits.filter(e => !e.hide && get(by[e.id], e.path) !== undefined && JSON.stringify(get(by[e.id], e.path)) !== JSON.stringify(e.value));
+    eq(ch.length, 1); eq(ch[0].id, D.records[0].id); eq(ch[0].path, 'premiums.30.文職'); eq(ch[0].value[0], 1777.5);
+  });
+  t('a VHIS sheet pasted on the PA page → told it is the wrong sheet', () => {
+    const res = X.importSheet(fs.readFileSync(path.join(here, 'fixtures/excel/vhis-premium.tsv'), 'utf8'), prods, { expect: ['pa'] }); assert(res.error && /VHIS/.test(res.error), res.error);
+  });
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
