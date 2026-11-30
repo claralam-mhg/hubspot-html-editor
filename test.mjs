@@ -277,7 +277,7 @@ for (const key of ['life-en', 'ci', 'osi']) {
       const r = M.liveModuleCode(LV, m.fingerprint); assert(r.code, r.error);
       assert(M.safety(r.code, r.code).ok, M.safety(r.code, r.code).errors.join());
       if (m.editor === 'products') { const d = E.load(r.code, pc); assert(d.records.length > 3, 'records'); const c = E.check(r.code, r.code, pc); assert(c.ok, c.errors.join('; ')); const other = c.warnings.filter(w => !/expired/.test(w)); eq(other.length, 0, 'warnings on untouched live data: ' + other.join('; ')); }
-      (m.vars || []).filter(v => v.v[0] !== '@').forEach(v => assert(M.readVar(r.code, v.v), v.v + ' missing'));
+      (m.vars || []).filter(v => v.v[0] !== '@' && !v.optional).forEach(v => assert(M.readVar(r.code, v.v), v.v + ' missing'));
       if (m.editor === 'banner') assert(M.slides(r.code).length >= 1, 'no banner slides found');
       if (m.editor === 'content' || m.editor === 'banner') M.htmlFields(r.code, { overriddenIds: page.overriddenIds });
       eq(M.liveCheck(r.code, LV, m.fingerprint).status, 'match');
@@ -734,6 +734,81 @@ console.log('\nD11 CC campaign: hosted d11-game-deck.js (CARDS)');
     assert(r.res.ok, r.res.errors.join('; ')); eq(r.changes.length, 1);
   });
   t('the snapshot job skips the hosted page', () => assert(page.hosted && /!p\.hosted/.test(fs.readFileSync(path.join(here, 'scripts/snapshot.mjs'), 'utf8')), 'snapshot filter'));
+}
+
+console.log('\nOSI rewards 獎賞 (filter + card accordion, 2026-11-30)');
+{
+  const page = PAGES.find(p => p.key === 'osi'), pc = page.data, pdm = page.modules.find(m => m.editor === 'products');
+  const PD = fs.readFileSync(path.join(here, 'fixtures/osi-product-data-2026-11-30.html'), 'utf8'), D = E.load(PD, pc);
+  const OLD = fs.readFileSync(path.join(here, 'fixtures/osi-product-data-2026-11-06.html'), 'utf8');
+  const today = '2026-11-30';
+  const rs = (vedits, extra = {}) => ({ mode: 'form', original: PD, doc: D, order: D.records.map(r => r.id), fields: {}, base: PD, today, vedits: Object.fromEntries(vedits.map(e => [e.v + '|' + e.path, e])), ...extra });
+  const rw = (path, value) => ({ v: 'REWARDS', path, value });
+  const live = runModule(PD).REWARDS.hktvmall200;
+  t('the Rewards tab is listed, optional, and has a shortcut', () => {
+    const v = pdm.vars.find(x => x.v === 'REWARDS'); assert(v && v.kind === 'rewards' && v.optional, 'var'); assert(page.shortcuts.some(s => s.tab === 'REWARDS'), 'shortcut');
+  });
+  t('a product-data module from before rewards still opens (every required tab is there)', () => {
+    assert(!M.readVar(OLD, 'REWARDS'), 'old fixture has no REWARDS');
+    pdm.vars.filter(v => v.v[0] !== '@' && !v.optional).forEach(v => assert(M.readVar(OLD, v.v), v.v + ' missing'));
+    const r = R.review(page, pdm, { mode: 'form', original: OLD, doc: E.load(OLD, pc), order: E.load(OLD, pc).records.map(r => r.id), fields: {}, base: OLD, vedits: {} }); assert(r.res.ok, r.res.errors.join());
+  });
+  t('editor reads the same rewards the browser sees', () => eq(JSON.stringify(M.readVar(PD, 'REWARDS').data), JSON.stringify(runModule(PD).REWARDS)));
+  t('text, value, image, last day, T&C edits → browser sees them, only those lines change', () => {
+    const ed = [rw('hktvmall200.label', '即送HK$300 HKTVmall 電子禮券'), rw('hktvmall200.value', 300), rw('hktvmall200.end', '2026-12-31'), rw('hktvmall200.tnc', 'https://www.moneyhero.com.hk/tnc'), rw('hktvmall200.image', 'https://example.com/a.png')];
+    const o = M.applyVars(PD, ed), x = runModule(o).REWARDS.hktvmall200;
+    eq(x.label, '即送HK$300 HKTVmall 電子禮券'); eq(x.value, 300); eq(x.end, '2026-12-31'); eq(x.tnc, 'https://www.moneyhero.com.hk/tnc'); eq(x.image, 'https://example.com/a.png');
+    eq(E.lineDiff(PD, o).length, 10, '5 lines, old + new');
+    const r = R.review(page, pdm, rs(ed)); assert(r.res.ok, r.res.errors.join()); assert(!r.res.warnings.some(w => /T&C/.test(w)), 'T&C warning gone');
+    assert(r.changes.some(c => c.field === '最後一日 Last day' && c.after === '2026-12-31'), JSON.stringify(r.changes));
+  });
+  t('clearing the last day writes null (no end date)', () => {
+    const o = M.applyVars(M.applyVars(PD, [rw('hktvmall200.end', '2026-12-31')]), [rw('hktvmall200.end', null)]); eq(runModule(o).REWARDS.hktvmall200.end, null);
+  });
+  t('ticking and unticking plans → browser sees the list; change list names the plans', () => {
+    const list = live.products.filter(id => id !== 'msig-medical-1y').concat(['axa-global']);
+    const r = R.review(page, pdm, rs([rw('hktvmall200.products', list)])); assert(r.res.ok, r.res.errors.join());
+    eq(runModule(r.out).REWARDS.hktvmall200.products.join(), list.join());
+    const c = r.changes.find(c => c.field === '合資格計劃 Eligible plans'); assert(c, JSON.stringify(r.changes));
+    assert(/removed: MSIG/.test(c.before) && /added: AXA/.test(c.after), JSON.stringify(c));
+  });
+  t('a plan id that is not on the page → blocked', () => {
+    const r = R.review(page, pdm, rs([rw('hktvmall200.products', live.products.concat(['nobody-plan']))])); assert(!r.res.ok && /nobody-plan/.test(r.res.errors.join()), r.res.errors.join());
+  });
+  t('http:// or spaced links, empty filter text, non-number value, bad date → blocked', () => {
+    for (const e of [rw('hktvmall200.tnc', 'http://x.com'), rw('hktvmall200.image', 'https://x.com/a b.png'), rw('hktvmall200.label', ' '), rw('hktvmall200.end', '31/12/2026')]) {
+      const r = R.review(page, pdm, rs([e])); assert(!r.res.ok, e.path + ' passed');
+    }
+    const r = R.review(page, pdm, rs([rw('hktvmall200.value', NaN)])); assert(!r.res.ok, 'NaN value passed');
+  });
+  t('no T&C on a live reward → warning (compliance), not blocked', () => {
+    const r = R.review(page, pdm, rs([rw('hktvmall200.value', 250)])); assert(r.res.ok); assert(r.res.warnings.some(w => /no T&C link/.test(w)), r.res.warnings.join());
+  });
+  t('a last day in the past → warning that the reward is hidden', () => {
+    const r = R.review(page, pdm, rs([rw('hktvmall200.end', '2026-11-29')])); assert(r.res.ok); assert(r.res.warnings.some(w => /has passed/.test(w)), r.res.warnings.join());
+    assert(!r.res.warnings.some(w => /no T&C/.test(w)), 'ended reward should not ask for T&C');
+  });
+  t('untick all → warning, the filter would show no plans', () => {
+    const r = R.review(page, pdm, rs([rw('hktvmall200.products', [])])); assert(r.res.ok); assert(r.res.warnings.some(w => /no plans ticked/.test(w)), r.res.warnings.join());
+  });
+  t('add a new reward → browser sees both, the old one unchanged, checks pass', () => {
+    const nr = { label: '即送Apple禮品卡', cardTitle: 'HK$300 Apple 禮品卡', value: 300, image: 'https://example.com/apple.png', end: '2026-12-31', tnc: 'https://example.com/tnc', products: ['axa-global', 'axa-usca'] };
+    const r = R.review(page, pdm, rs([rw('apple300', nr)])); assert(r.res.ok, r.res.errors.join());
+    const R2 = runModule(r.out).REWARDS; eq(JSON.stringify(R2.apple300), JSON.stringify(nr)); eq(JSON.stringify(R2.hktvmall200), JSON.stringify(live));
+    assert(r.changes.some(c => /New reward \(apple300\)/.test(c.field)), JSON.stringify(r.changes));
+  });
+  t('a reward code with capitals or spaces → blocked (it goes in the ad link)', () => {
+    const r = R.review(page, pdm, rs([rw('Apple 300', { label: 'x', value: 1, image: '', end: null, tnc: '', products: [] })])); assert(!r.res.ok, 'passed');
+  });
+  t('the page scripts still run on an edited module: reward filter shows the ticked plans', () => {
+    const o = M.applyVars(PD, [rw('hktvmall200.products', ['generali-usca', 'boc-basic-1y'])]), ctx = runModule(o);
+    eq(ctx.P.filter(p => ctx.REWARDS.hktvmall200.products.includes(p.id)).length, 2);
+  });
+  t('a price edit leaves the rewards untouched and adds no reward rows to the change list', () => {
+    const id = D.records[0].id, r = R.review(page, pdm, rs([], { fields: { [id]: { price: 3999 } } }));
+    assert(r.res.ok, r.res.errors.join()); assert(!r.changes.some(c => /Rewards/.test(c.product)), JSON.stringify(r.changes));
+    eq(JSON.stringify(runModule(r.out).REWARDS), JSON.stringify(runModule(PD).REWARDS));
+  });
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

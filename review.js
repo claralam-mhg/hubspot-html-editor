@@ -41,13 +41,14 @@
       res.warnings = res.warnings.concat(c.warnings);
       if (s.mode !== 'code') res.errors = res.errors.concat(productPatternErrors(page, s));
       try { changes = E.changeList(s.original, out, cfg()); } catch (e) {}
-      if (m.vars) { changes = changes.concat(varChanges(s.original, out, m)); if (s.mode !== 'code') rateWarnings(s.original, out, m).forEach(function (w) { res.warnings.push(w); }); }
+      if (m.vars) { changes = changes.concat(varChanges(s.original, out, m, page)); if (s.mode !== 'code') rateWarnings(s.original, out, m).forEach(function (w) { res.warnings.push(w); }); }
+      if (m.vars) { var rw = rewardChecks(page, m, s.original, out, s.today); res.errors = res.errors.concat(rw.errors); res.warnings = res.warnings.concat(rw.warnings); }
       if (m.vars) { var tb = tierBadges(page, m, s.original, out, s.today); changes = changes.concat(tb.changes); res.warnings = res.warnings.concat(tb.warnings); }
     } else if ((m.editor === 'content' || m.editor === 'banner') && s.mode !== 'code') {
       res.errors = res.errors.concat(M.htmlFieldErrors(s.fields, s.edits));
       changes = contentChanges(page, s.original, out, m);
     } else if (m.editor === 'scripts') {
-      changes = varChanges(s.original, out, m);
+      changes = varChanges(s.original, out, m, page);
       if (s.mode !== 'code') rateWarnings(s.original, out, m).forEach(function (w) { res.warnings.push(w); });
     } else if (m.editor === 'content' || m.editor === 'banner') {
       changes = contentChanges(page, s.original, out, m);
@@ -67,14 +68,68 @@
     }
     return out;
   }
-  function varChanges(a, b, m) {
+  function varChanges(a, b, m, page) {
     var out = [];
     (m.vars || []).forEach(function (v) {
       var x = M.readVar(a, v.v), y = M.readVar(b, v.v);
       if (!x || !y) { if (x && !y) out.push({ product: v.title, field: v.v, before: 'present', after: 'MISSING' }); return; }
+      if (v.kind === 'rewards') return rewardChanges(page, b, v, x.data, y.data).forEach(function (c) { out.push(c); });
       M.deepDiff(x.data, y.data).forEach(function (d) { out.push({ product: v.title, field: d.path, before: fmt(d.before), after: fmt(d.after) }); });
     });
     return out;
+  }
+  /* ===== Rewards 獎賞 (OSI, 2026-11-30) =====
+     REWARDS = { code: { label, cardTitle, value, image, end, tnc, products: [plan ids] } }.
+     The change list names plans instead of ids; errors block what would break the page or the ad link,
+     warnings flag what is legal or commercial (no T&C, nothing ticked, already ended). */
+  var RW_LABELS = { label: '篩選文字 Filter text', cardTitle: '產品卡標題 Accordion title', value: '禮品價值 Gift value', image: '禮品圖 Gift image', end: '最後一日 Last day', tnc: '條款及細則 T&C link', products: '合資格計劃 Eligible plans' };
+  function planNames(page, html) {
+    var n = {}; try { E.load(html, page.data).records.forEach(function (r) { n[r.id] = page.data.productLabel(r.data); }); } catch (e) {}
+    return n;
+  }
+  function rewardChanges(page, html, v, A, B) {
+    var out = [], names = planNames(page, html), nm = function (id) { return names[id] || id; };
+    Object.keys(Object.assign({}, A, B)).forEach(function (k) {
+      var a = A[k], b = B[k], title = v.title + ' · ' + ((b || a).label || k);
+      if (!a) { out.push({ product: title, field: 'New reward (' + k + ')', before: '', after: (b.products || []).length + ' plans' }); }
+      if (!b) { out.push({ product: title, field: 'Reward removed', before: k, after: '' }); return; }
+      Object.keys(Object.assign({}, a || {}, b)).forEach(function (f) {
+        var x = a ? a[f] : undefined, y = b[f];
+        if (JSON.stringify(x) === JSON.stringify(y)) return;
+        if (f === 'products') {
+          var xa = x || [], ya = y || [], add = ya.filter(function (id) { return xa.indexOf(id) < 0; }), rem = xa.filter(function (id) { return ya.indexOf(id) < 0; });
+          if (!add.length && !rem.length) return;
+          out.push({ product: title, field: RW_LABELS.products, before: xa.length + ' plans' + (rem.length ? ' · removed: ' + rem.map(nm).join('、') : ''), after: ya.length + ' plans' + (add.length ? ' · added: ' + add.map(nm).join('、') : '') });
+          return;
+        }
+        out.push({ product: title, field: RW_LABELS[f] || f, before: fmt(x), after: fmt(y) });
+      });
+    });
+    return out;
+  }
+  function rewardChecks(page, m, original, out, today) {
+    var res = { errors: [], warnings: [] }, v = (m.vars || []).filter(function (x) { return x.kind === 'rewards'; })[0];
+    if (!v) return res;
+    var r = M.readVar(out, v.v); if (!r) return res;
+    var o = M.readVar(original, v.v), od = o ? o.data : {}, t = today || new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+    var ids = null; try { ids = E.load(out, page.data).records.map(function (x) { return x.id; }); } catch (e) {}
+    Object.keys(r.data).forEach(function (k) {
+      var x = r.data[k] || {}, n = (x.label || k) + ': ', changed = JSON.stringify(x) !== JSON.stringify(od[k]), active = !x.end || x.end >= t;
+      if (!/^[a-z0-9]+$/.test(k)) res.errors.push('Reward code "' + k + '": lowercase letters and numbers only. It goes in the ad link.');
+      if (!String(x.label || '').trim()) res.errors.push(n + 'fill in the filter text.');
+      if (typeof x.value !== 'number' || !isFinite(x.value) || x.value < 0) res.errors.push(n + 'gift value must be a number.');
+      if (x.end != null && !/^\d{4}-\d{2}-\d{2}$/.test(String(x.end))) res.errors.push(n + 'last day must be a date (YYYY-MM-DD) or empty.');
+      ['image', 'tnc'].forEach(function (f) { if (x[f] && !/^https:\/\/\S+$/.test(x[f])) res.errors.push(n + RW_LABELS[f] + ' must be a full https:// link with no spaces.'); });
+      if (!Array.isArray(x.products)) res.errors.push(n + 'the eligible plan list is broken. Use the Rewards tab, not the code.');
+      else if (ids) { var gone = x.products.filter(function (id) { return ids.indexOf(id) < 0; }); if (gone.length) res.errors.push(n + 'ticked plans that are not on the page: ' + gone.join(', ') + '. Untick them in the Rewards tab.'); }
+      if (active && !x.tnc) res.warnings.push(n + 'no T&C link. The reward shows on the page without terms. Add the T&C before it goes live (compliance).');
+      if (!changed) return;
+      if (active && Array.isArray(x.products) && !x.products.length) res.warnings.push(n + 'no plans ticked. Ticking this reward in the filter would show no plans.');
+      if (active && !x.image) res.warnings.push(n + 'no gift image. The gift tile will be empty.');
+      if (active && !String(x.cardTitle || '').trim()) res.warnings.push(n + 'no accordion title. The card will use the filter text instead.');
+      if (!active) res.warnings.push(n + 'last day ' + x.end + ' has passed, so this reward is hidden from the page.');
+    });
+    return res;
   }
   function fmt(v) { return v === undefined ? '(none)' : typeof v === 'string' ? v : JSON.stringify(v); }
   // Premium cells: [original, discounted] · [original, null] (no discount, where allowed) · 'NA' · {n: 'note'}.

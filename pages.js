@@ -227,6 +227,7 @@
       shortcuts: [
         { label: 'Premiums', file: 'product-data', tab: '@premiums' },
         { label: 'Ranking & offers', file: 'product-data', tab: 'products' },
+        { label: 'Rewards 獎賞', file: 'product-data', tab: 'REWARDS' },
         { label: 'Tags (badges)', file: 'product-data', tab: '@tags' },
         { label: 'FAQ', file: 'product-data', tab: 'FAQS' },
         { label: 'Banners', file: 'promo-banner' }
@@ -251,6 +252,9 @@
               excel: { expect: ['osi'], how: 'Open the OSI Excel (one row per plan: 保險計劃, Badge, Link, … 保費, Discounted Price). Click the corner above row 1 to select the whole sheet, copy, and paste below. Badges, links, ages and coverage amounts are updated too.' },
               cols: [{ p: 'price', label: '原價 Original (HK$/yr)' }, { p: 'disc', label: '折後價 Discounted (HK$/yr)', nullable: true }] },
             { v: 'FAQS', title: 'FAQ 常見問題', kind: 'list', fields: [{ p: 'q', label: '問題 Question' }, { p: 'a', label: '答案 Answer', long: true }] },
+            // Reward filter + card accordion (Clara, 2026-11-30). Optional: product-data modules from before
+            // the 30 Nov scripts/styles update have no REWARDS, and must still open.
+            { v: 'REWARDS', title: 'Rewards 獎賞', kind: 'rewards', optional: true, urlParam: 'reward' },
             { v: 'ISSUERS', title: '保險公司名單 Insurers', kind: 'map', hint: 'Insurer name shown on every card of that insurer. To add a new insurer, use "Edit code directly" and add it here and in Insurer logos.' },
             { v: 'ISSUER_ICON', title: 'Insurer logos', kind: 'map', hint: 'One https:// logo link per insurer, shown on every card of that insurer.' }
           ],

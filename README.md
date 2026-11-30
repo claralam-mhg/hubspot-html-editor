@@ -49,6 +49,8 @@ GitHub pauses scheduled jobs in a repo with no commits for 60 days. If the live 
 
 Life Insurance (繁中 + EN), Critical Illness, Overseas Student Insurance, VHIS. VHIS product data (module 08) is edited here, not from the Excel (2026-10-15).
 
+**OSI rewards 獎賞** (2026-11-30): product-data › Rewards tab edits `var REWARDS` (filter text, accordion title, gift value, image, last day, T&C link, tick list of eligible plans) and adds new rewards. It shows each reward's ad link (`?reward=<code>`); the code is locked once created. Optional tab: a product-data module from before the 30 Nov page update has no REWARDS and still opens. Blocks unknown plan ids, non-https links, bad dates and bad codes; warns when a live reward has no T&C.
+
 **D11 CC 雙11 campaign** (2026-10-27) is a hosted file, not a module: the eligible cards live in `var CARDS` inside `hubfs/assets_moneyhero/campaign-game/d11-game-deck.js`. PCT loads the live file (or chooses one downloaded from HubSpot Files), edits rewards / gift list / end date / CTA / apply link / order / show-hide, then **Download**s the new file, **Replace**s it in HubSpot Files, opens module 2 (**custom HTML module**), pastes the page's module from HubSpot, presses **Point to the new file** (sets the new `?v=` on the script link, nothing else) and pastes the new code back. Module 2 can also be edited on its own, e.g. to add the T&C link. The snapshot job skips this page. Rebuilding the campaign (`campaigns/mh_cc_d11_campaign/build.mjs`) regenerates CARDS from `src-deck/cards.json`, so re-capture `cards.json` from the live file before a rebuild or PCT's edits are lost.
 
 ## D11: daily offer update for PCT

@@ -193,7 +193,7 @@
     if (m.editor === 'products') {
       s.doc = E.load(text, cfg()); s.order = baseOrder(s.doc); s.fields = {}; s.sel = null;
       s.base = text; s.vedits = {}; s.vtab = 'products'; s.q = '';
-      (m.vars || []).forEach(function (v) { if (v.v[0] !== '@' && !M.readVar(text, v.v)) throw new Error(v.v + ' not found'); });
+      (m.vars || []).forEach(function (v) { if (v.v[0] !== '@' && !v.optional && !M.readVar(text, v.v)) throw new Error(v.v + ' not found'); });
     }
     if (m.editor === 'content' || m.editor === 'banner') { s.base = text; s.fields = M.htmlFields(text, { overriddenIds: S.page.overriddenIds }); s.edits = {}; s.q = ''; }
     if (m.editor === 'scripts') {
@@ -239,7 +239,85 @@
     if (vv.kind === 'productTags') return h + renderProductTags(s, vv);
     if (vv.kind === 'addPlan') return h + renderAddPlan(m, s, vv);
     if (vv.kind === 'productRates') return h + excelPanel(s, vv) + renderProductRates(s, vv);
+    if (vv.kind === 'rewards') return h + renderRewards(s, vv);
     return h + renderVar(m, s, vv);
+  }
+
+  /* ---------- Rewards 獎賞 (OSI reward filter + card accordion, 2026-11-30) ----------
+     One card per reward: texts, gift value, image, last day, T&C, and a tick list of eligible plans.
+     Edits on a reward already on the page are per field; a reward added here is one whole-object edit
+     (applyVars can add a new key, but not a field inside a key that does not exist yet). */
+  var RW_FIELDS = [
+    { k: 'label', label: '篩選文字 Filter text', hint: 'Shown next to the tick box in the 獎賞 filter, e.g. 即送HK$200 HKTVmall 電子禮券' },
+    { k: 'cardTitle', label: '產品卡標題 Accordion title on eligible cards', hint: 'The accordion above 關於計劃 on each ticked plan, e.g. HK$200 HKTVmall 電子禮券' },
+    { k: 'value', label: '禮品價值 Gift value (HK$)', num: true, hint: 'Number only. The gift tile reads 價值 HK$200.' },
+    { k: 'image', label: '禮品圖 Gift image link', hint: 'Full https:// link to the gift picture (Strapi upload or HubSpot file).' },
+    { k: 'end', label: '最後一日 Last day', date: true, hint: 'Hong Kong time, the day itself included. After it the filter, the accordion and the ad link stop showing this reward. Empty = no end date.' },
+    { k: 'tnc', label: '條款及細則 T&C link', hint: 'Opens from the gift tile and from 查看所有獎賞及優惠詳情. Needed before the reward goes live.' }
+  ];
+  var RW_NEW = { label: '', cardTitle: '', value: 0, image: '', end: null, tnc: '', products: [] };
+  function hkToday() { return new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10); }
+  function rwVar() { return (mod().vars || []).filter(function (x) { return x.kind === 'rewards'; })[0]; }
+  function rwData(s, v) { var r = M.readVar(s.base, v.v); return r ? r.data : null; }
+  function rwKeys(s, v, data) {
+    var keys = Object.keys(data);
+    Object.keys(s.vedits).forEach(function (k) { var e = s.vedits[k]; if (e.v === v.v && e.path.indexOf('.') < 0 && keys.indexOf(e.path) < 0) keys.push(e.path); });
+    return keys;
+  }
+  function rwCur(s, v, data, key) {
+    var whole = s.vedits[v.v + '|' + key];
+    if (whole) return JSON.parse(JSON.stringify(whole.value));
+    var o = JSON.parse(JSON.stringify(data[key] || {}));
+    Object.keys(s.vedits).forEach(function (k) { var e = s.vedits[k]; if (e.v === v.v && e.path.indexOf(key + '.') === 0) o[e.path.slice(key.length + 1)] = e.value; });
+    return o;
+  }
+  function rwSet(s, v, data, key, field, value) {
+    if (key in data) return setV(s, v.v, key + '.' + field, value);
+    var o = rwCur(s, v, data, key); o[field] = value; setV(s, v.v, key, o);
+  }
+  // keep the plans already in the list where they are; newly ticked plans go at the end in page order
+  function rwProducts(s, before, want) {
+    var keep = before.filter(function (id) { return want.indexOf(id) >= 0; });
+    return keep.concat(s.order.filter(function (id) { return want.indexOf(id) >= 0 && keep.indexOf(id) < 0; }));
+  }
+  function renderRewards(s, v) {
+    var data = rwData(s, v), c = cfg();
+    if (!data) return '<div class="card"><h2>No rewards on this page yet</h2><p>This product-data module has no <code>var REWARDS</code>.</p>' +
+      '<p class="hint">Rewards need the page code from 30 Nov 2026: product-data, scripts and styles, published together. Ask Clara to publish it, then load this module again.</p></div>';
+    var today = hkToday(), prods = s.order.map(function (id) { return curData(s, id); }), h = '';
+    h += '<div class="card"><p class="hint">Each reward adds a tick box to the 獎賞 filter and an accordion with the gift tile on every ticked plan. ' +
+      'To stop a reward early, set its last day. To delete one completely, use "Edit code directly".</p></div>';
+    rwKeys(s, v, data).forEach(function (key) {
+      var r = rwCur(s, v, data, key), isNew = !(key in data), o = isNew ? {} : data[key], sel = r.products || [], before = o.products || [];
+      var ended = r.end && r.end < today;
+      h += '<div class="card"><h2>🎁 ' + esc(r.label || key) + (isNew ? ' <span class="edited">new</span>' : '') + '</h2>';
+      h += '<div class="msg ' + (ended ? 'warn' : 'ok') + '">' + (ended ? 'Ended ' + esc(r.end) + ': hidden from the page.' : r.end ? 'On the page until ' + esc(r.end) + ' (HK time).' : 'On the page, no end date.') + '</div>';
+      h += '<div class="field"><label>Ad link for marketing</label><input type="text" readonly value="' + esc(S.page.liveUrl + '?' + v.urlParam + '=' + key) + '" onclick="this.select()">' +
+        '<div class="hint">Opens the page with this reward already filtered. The code <b>' + esc(key) + '</b> cannot be changed here: ads already use it.</div></div>';
+      RW_FIELDS.forEach(function (f) {
+        var val = r[f.k], ov = o[f.k], ch = !isNew && JSON.stringify(val) !== JSON.stringify(ov);
+        var shown = val == null || (f.num && typeof val === 'number' && isNaN(val)) ? '' : val;
+        h += '<div class="field' + (ch ? ' changed' : '') + '"><label>' + esc(f.label) + '</label>' +
+          '<input type="' + (f.date ? 'date' : 'text') + '" data-rw="' + esc(key) + '" data-rwf="' + f.k + '"' + (f.num ? ' inputmode="numeric" data-num="1"' : '') + ' value="' + esc(shown) + '">' +
+          '<div class="hint">' + esc(f.hint) + '</div>' + (ch ? '<div class="was">Was: ' + esc(ov == null || ov === '' ? '(empty)' : ov) + '</div>' : '') +
+          (f.k === 'image' && val ? '<img class="rwimg" src="' + esc(val) + '" alt="">' : '') + '</div>';
+      });
+      var gone = sel.filter(function (id) { return s.order.indexOf(id) < 0; });
+      h += '<h3>合資格計劃 Eligible plans: ' + (sel.length - gone.length) + ' of ' + prods.length + '</h3>' +
+        '<p class="hint">Ticked plans appear when a visitor ticks this reward in the filter, and get the reward accordion on their card.</p>' +
+        '<div class="shortcuts" style="margin:6px 0 10px"><button class="btn sm" data-rwall="' + esc(key) + '" data-on="1">Tick all</button><button class="btn sm" data-rwall="' + esc(key) + '" data-on="0">Untick all</button></div>';
+      h += '<div class="rwprods">' + prods.map(function (d) {
+        var on = sel.indexOf(d.id) >= 0, was = before.indexOf(d.id) >= 0;
+        return '<label class="' + (!isNew && on !== was ? 'changed' : '') + '"><input type="checkbox" data-rwprod="' + esc(key) + '" data-pid="' + esc(d.id) + '"' + (on ? ' checked' : '') + '>' +
+          '<span>' + esc(c.productLabel(d)) + '<small>' + esc(c.productSub(d)) + '</small></span></label>';
+      }).join('') + '</div>';
+      if (gone.length) h += '<div class="msg err">Ticked but no longer on the page: ' + esc(gone.join(', ')) + '. <button class="btn sm" data-rwclean="' + esc(key) + '">Remove them</button></div>';
+      h += '</div>';
+    });
+    h += '<div class="card"><h3 style="margin-top:0">Add a reward</h3><div class="field"><label>Reward code</label><input type="text" id="rwNewKey" placeholder="e.g. apple300" value="' + esc(s.rwNewKey || '') + '">' +
+      '<div class="hint">Lowercase letters and numbers only. It goes in the ad link (?' + esc(v.urlParam) + '=…) and cannot be changed later.</div></div>' +
+      '<button class="btn" data-rwadd="1">Add reward</button>' + (s.rwErr ? '<div class="msg err">' + esc(s.rwErr) + '</div>' : '') + '</div>';
+    return h;
   }
   function renderProducts(m, s) {
     var c = cfg(), h = '', origIds = baseOrder(s.doc);
@@ -804,6 +882,20 @@
       (tf.langs || ['zh', 'en']).forEach(function (L) { nt[L] = ''; }); if (tf.langs && tf.langs.indexOf('en') < 0) nt.en = ''; if (tf.colours) nt.c = tf.colours[0].value;
       var tg = (cur(s, s.sel, 'tags') || []).slice(); tg.push(nt); setP(s, s.sel, 'tags', tg); return all();
     }
+    if (t.dataset.rwall) {
+      var av = rwVar(), ad = rwData(s, av), ak = t.dataset.rwall, ab = (ad[ak] && ad[ak].products) || [];
+      rwSet(s, av, ad, ak, 'products', t.dataset.on === '1' ? rwProducts(s, ab, s.order.slice()) : []); return renderRight();
+    }
+    if (t.dataset.rwclean) {
+      var cv = rwVar(), cd = rwData(s, cv), ck = t.dataset.rwclean, cr = rwCur(s, cv, cd, ck);
+      rwSet(s, cv, cd, ck, 'products', (cr.products || []).filter(function (id) { return s.order.indexOf(id) >= 0; })); return renderRight();
+    }
+    if (t.dataset.rwadd) {
+      var nv = rwVar(), nd = rwData(s, nv), nk = String(s.rwNewKey || '').trim();
+      s.rwErr = !/^[a-z0-9]+$/.test(nk) ? 'Use lowercase letters and numbers only, e.g. apple300.' : rwKeys(s, nv, nd).indexOf(nk) >= 0 ? 'There is already a reward with the code ' + nk + '.' : '';
+      if (!s.rwErr) { setV(s, nv.v, nk, JSON.parse(JSON.stringify(RW_NEW))); s.rwNewKey = ''; }
+      return renderRight();
+    }
     if (t.id === 'stagAdd') { var sa = (cur(s, s.sel, 'tags') || []).slice(); sa.push(''); setP(s, s.sel, 'tags', sa); return all(); }
     if (t.dataset.stagdel != null) { var sd = cur(s, s.sel, 'tags').slice(); sd.splice(+t.dataset.stagdel, 1); setP(s, s.sel, 'tags', sd); return all(); }
     if (t.dataset.tagdel != null) { var tg2 = cur(s, s.sel, 'tags').slice(); tg2.splice(+t.dataset.tagdel, 1); setP(s, s.sel, 'tags', tg2); return all(); }
@@ -833,6 +925,11 @@
     if (t.dataset.stag != null) { var si = cur(s, s.sel, 'tags').slice(); si[+t.dataset.stag] = t.value; setP(s, s.sel, 'tags', si); return soft(); }
     if (t.dataset.tag != null) { var tg = cur(s, s.sel, 'tags').map(function (x) { return Object.assign({}, x); }); tg[+t.dataset.tag][t.dataset.k] = t.value; setP(s, s.sel, 'tags', tg); return soft(); }
     if (t.dataset.v) { setV(s, t.dataset.v, t.dataset.p, t.dataset.num ? (t.value === '' ? NaN : Number(t.value)) : t.value); return soft(); }
+    if (t.id === 'rwNewKey') { s.rwNewKey = t.value; return; }
+    if (t.dataset.rw) {
+      var rv = rwVar(), rf = t.dataset.rwf, rval = t.dataset.num ? (t.value === '' ? NaN : Number(t.value)) : rf === 'end' ? (t.value === '' ? null : t.value) : t.value;
+      rwSet(s, rv, rwData(s, rv), t.dataset.rw, rf, rval); t.closest('.field').classList.add('changed'); return soft();
+    }
     if (t.dataset.rate) {
       var data = M.readVar(s.base, s.vtab).data, val = vcur(s, s.vtab, t.dataset.rate, data); val = Array.isArray(val) ? val.slice() : [0, 0];
       var vdef = (mod().vars || []).filter(function (x) { return x.v === s.vtab; })[0] || {};
@@ -857,6 +954,11 @@
       return renderRight();
     }
     if (t.id === 'addProv') { var A2 = s.add; A2.newProvider = t.value === '__new'; if (!A2.newProvider) A2.providerId = t.value; A2.built = null; return renderRight(); }
+    if (t.dataset.rwprod) {
+      var pv0 = rwVar(), pd0 = rwData(s, pv0), pk = t.dataset.rwprod, pr = rwCur(s, pv0, pd0, pk), pl = (pr.products || []).slice(), pi = pl.indexOf(t.dataset.pid);
+      if (t.checked && pi < 0) pl.push(t.dataset.pid); if (!t.checked && pi >= 0) pl.splice(pi, 1);
+      rwSet(s, pv0, pd0, pk, 'products', rwProducts(s, (pd0[pk] && pd0[pk].products) || [], pl)); return renderRight();
+    }
     if (t.id === 'rp') { s.rp = t.value; return renderRight(); }
     if (t.id === 'vp') { s.vp = t.value; return renderRight(); }
     if (t.id === 'vg') { s.vg = t.value; return renderRight(); }
