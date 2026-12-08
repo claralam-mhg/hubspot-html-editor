@@ -11,6 +11,13 @@ Lets MoneyHero's PCT team change HubSpot comparison pages (ranking, offers, tags
 3. Make the change in the form.
 4. Read **Check before you copy**, press **Copy new code**, paste it over that module in HubSpot, then preview and publish.
 
+## Hide or remove a product (every page, 2026-12-08)
+
+- **Hide** (the *Hide* button in Ranking, or *Show on the page* in the product form): the product stays in the code as `enabled:false` and drops off the page, its filters, counts, compare and any banner linked to it. *Show* brings it back. Use this for anything that may return, such as a paused offer.
+- **Remove** (*Remove from the page…* at the foot of the product form, with a confirm): deletes the product from the code. Use it for plans the provider has stopped selling. *Undo remove* works until you copy; after that, the way back is HubSpot's revision history. On OSI the plan is unticked from every reward automatically.
+- The page only drops a hidden product if the product-data module filters the list right after it is defined. CI has had that line since 2026-09-28 and the D11 game script does it itself. On Life, OSI, VHIS and PA the tool adds one marked line (`/* PCT editor: products switched off … */ P=P.filter(…)`) the first time a product is hidden. It is the only change the tool ever makes outside the product list, and it lives in product-data so a hide can never be half-published.
+- Checks: a product missing from the code blocks the copy unless it was removed with the button; `enabled:false` typed by hand into a module without the filter line blocks the copy (it would still show); removing every product is refused.
+
 ## How it stays safe
 
 - **Copying is blocked when the code would break the page:**
@@ -31,7 +38,7 @@ Lets MoneyHero's PCT team change HubSpot comparison pages (ranking, offers, tags
 | `pages.js` | pages, their modules (in live order), field labels, rules |
 | `app.js` + `app.src.html` | the screen; `build.mjs` bundles everything into one HTML file |
 | `scripts/snapshot.mjs` | reads the live pages into `live/<page>.json` (run by the GitHub job) |
-| `test.mjs` + `fixtures/` | 182 tests against real modules, saved copies of each live page, and real RP Product Details Excel exports |
+| `test.mjs` + `fixtures/` | 282 tests against real modules, saved copies of each live page, and real RP Product Details Excel exports |
 | `design/` | MoneyHero design-system fonts and tokens (from the `mhg-design` skill) |
 
 ```bash

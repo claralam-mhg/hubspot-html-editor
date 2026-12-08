@@ -885,5 +885,88 @@ console.log('\nPA 個人意外 (new vertical, 2026-11-30)');
   });
 }
 
+
+console.log('\nHide and remove, every page (Clara, 2026-12-08)');
+{
+  const rd = f => fs.readFileSync(path.join(here, f), 'utf8');
+  const SRCS = {
+    'life-zh': () => M.liveModuleCode(rd('fixtures/life-zh-live-2026-10-15.html'), 'PRODUCT DATA').code,
+    'life-en': () => M.liveModuleCode(rd('fixtures/life-en-live-2026-10-15.html'), 'PRODUCT DATA').code,
+    ci: () => M.liveModuleCode(rd('fixtures/ci-live-2026-10-15.html'), 'var PREMIUM_RATES').code,
+    osi: () => rd('fixtures/osi-product-data-2026-11-30.html'),
+    vhis: () => M.liveModuleCode(rd('fixtures/vhis-live-2026-10-16.html'), 'MODULE 08 —').code,
+    pa: () => rd('fixtures/pa-2026-11-06/08-product-data.html'),
+    d11: () => rd('fixtures/d11-game-deck-2026-10-28.js')
+  };
+  // what the page's own scripts will see after the module runs
+  const seen = (key, code) => {
+    const c = PAGES.find(p => p.key === key).data;
+    if (c.plainJs) return E.load(code, c).records.map(r => r.data).filter(d => d.enabled !== false); // D11: game.js skips enabled:false cards
+    const ctx = runModule(code); return c.arrayPath ? ctx[c.arrayVar][c.arrayPath] : ctx[c.arrayVar];
+  };
+  for (const key of Object.keys(SRCS)) {
+    const page = PAGES.find(p => p.key === key), c = page.data, pdm = page.modules.find(m => m.editor === 'products');
+    const PD = SRCS[key](), D = E.load(PD, c), ids = D.records.map(r => r.id);
+    const on = D.records.find(r => r.data.enabled !== false).id;
+    t(`${key}: every page has a Show on the page switch and is hideable`, () => { assert(c.hideable, 'hideable'); assert(c.fields.some(f => f.path === 'enabled' && f.type === 'toggle'), 'toggle'); });
+    t(`${key}: hide → the page no longer sees it, data kept, checks pass, change list says so`, () => {
+      const o = E.build(D, { fields: { [on]: { enabled: false } } });
+      assert(!seen(key, o).some(p => p.id === on), 'still shown');
+      eq(E.load(o, c).records.length, ids.length, 'data kept');
+      const ck = E.check(PD, o, c); assert(ck.ok, ck.errors.join('; '));
+      const cl = E.changeList(PD, o, c); assert(cl.some(x => x.after === 'Off (hidden)'), JSON.stringify(cl));
+      assert(cl.some(x => x.product === 'Ranking') || seen(key, PD).length === 1, 'ranking row');
+      if (!c.hideBuiltIn && !/enabled!==false/.test(PD)) { // the filter line is added once, and only it
+        eq((o.match(/PCT editor: products switched off/g) || []).length, 1, 'one filter line');
+        const o2 = E.build(E.load(o, c), { fields: { [ids.find(x => x !== on)]: { enabled: false } } });
+        eq((o2.match(/PCT editor: products switched off/g) || []).length, 1, 'not added twice');
+      }
+      if (!c.plainJs) new Function(o.match(/<script[^>]*>([\s\S]*?)<\/script>/g).map(x => x.replace(/<\/?script[^>]*>/g, '')).join('\n'));
+    });
+    t(`${key}: hide then show again → the page sees it again`, () => {
+      const o = E.build(D, { fields: { [on]: { enabled: false } } }), o2 = E.build(E.load(o, c), { fields: { [on]: { enabled: true } } });
+      assert(seen(key, o2).some(p => p.id === on), 'not back'); assert(E.check(PD, o2, c).ok, E.check(PD, o2, c).errors.join());
+    });
+    t(`${key}: remove → gone from the code; allowed only when asked for; change list says Removed`, () => {
+      const last = ids[ids.length - 1];
+      [on, last].forEach(id => {
+        const o = E.build(D, { remove: [id] });
+        assert(!E.load(o, c).records.some(r => r.id === id), 'still in code'); eq(E.load(o, c).records.length, ids.length - 1);
+        assert(!seen(key, o).some(p => p.id === id), 'still seen');
+        const bad = E.check(PD, o, c); assert(!bad.ok && bad.errors.some(e => /gone missing/.test(e)), 'unasked removal must block');
+        const ck = E.check(PD, o, Object.assign({}, c, { allowRemovedIds: [id] })); assert(ck.ok, ck.errors.join('; '));
+        assert(E.changeList(PD, o, c).some(x => x.after === 'Removed: deleted from the code'), 'change row');
+      });
+    });
+    t(`${key}: review gate — hide one, remove another, reorder`, () => {
+      const order = c.rankOnly ? (c.displayOrder ? c.displayOrder(D.records.map(r => r.data)).map(d => d.id) : ids) : ids.slice();
+      const [a, b] = order;
+      const st = { mode: 'form', original: PD, doc: D, order: order.filter(x => x !== b).reverse(), fields: { [a]: { enabled: false } }, removed: [b], vedits: {}, base: PD, today: '2026-10-20' };
+      const RW = (pdm.vars || []).some(v => v.kind === 'rewards') && M.readVar(PD, 'REWARDS');
+      const ticked = RW ? Object.keys(RW.data).filter(k => (RW.data[k].products || []).includes(b)) : [];
+      if (ticked.length) { // a removed plan still ticked in a reward blocks the copy …
+        const r0 = R.review(page, pdm, st); assert(!r0.res.ok && r0.res.errors.some(e => /not on the page/.test(e)), 'reward guard');
+        // … and the Remove button unticks it, as here
+        ticked.forEach(k => { st.vedits['REWARDS|' + k + '.products'] = { v: 'REWARDS', path: k + '.products', value: RW.data[k].products.filter(x => x !== b) }; });
+      }
+      const r = R.review(page, pdm, st); assert(r.res.ok, r.res.errors.join('; '));
+      const l = seen(key, r.out); assert(!l.some(p => p.id === a || p.id === b), 'a or b still shown');
+      eq(E.load(r.out, c).records.length, ids.length - 1);
+    });
+    if (!c.hideBuiltIn && !/enabled!==false/.test(PD)) t(`${key}: enabled:false typed into the code by hand (no filter line) → blocked`, () => {
+      const o = E.build(D, { fields: { [on]: { enabled: false } } }).replace(/\n\/\* PCT editor: products switched off[^\n]*/, '');
+      const ck = E.check(PD, o, Object.assign({}, c, { allowOutside: true })); assert(!ck.ok && ck.errors.some(e => /would still show/.test(e)), ck.errors.join());
+    });
+  }
+  t('removing every product is refused', () => {
+    const c = PAGES.find(p => p.key === 'osi').data, D = E.load(SRCS.osi(), c);
+    let msg = ''; try { E.build(D, { remove: D.records.map(r => r.id) }); } catch (e) { msg = e.message; } assert(/At least one product/.test(msg), msg);
+  });
+  t('a removed id that is no longer in the module is ignored (re-loaded after Add a plan)', () => {
+    const c = PAGES.find(p => p.key === 'vhis').data, PD = SRCS.vhis(), D = E.load(PD, c);
+    eq(E.build(D, { remove: ['no-such-plan'] }), PD);
+  });
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -183,16 +183,24 @@
   }
 
   /* ===== 3. Build the new module =====
-     changes = { order: [ids…] | null, fields: { id: { path: newValue } } } */
+     changes = { order: [ids…] | null, fields: { id: { path: newValue } }, remove: [ids…] }
+     remove = products deleted from the code entirely (ids not in this module are ignored, so a re-loaded
+     module that already lacks them builds cleanly). Hidden products (enabled:false) stay in the code. */
   function build(doc, changes) {
     var html = doc.html, cfg = doc.cfg;
     var fieldEdits = (changes && changes.fields) || {};
+    var allIds = doc.records.map(function (r) { return r.id; });
+    var removed = ((changes && changes.remove) || []).filter(function (id) { return allIds.indexOf(id) >= 0; });
+    var kept = function (id) { return removed.indexOf(id) < 0; };
+    if (removed.length && removed.length >= allIds.length) throw new Error('At least one product must stay on the page. To take the whole list down, ask Clara.');
     var displayed = cfg.displayOrder ? cfg.displayOrder(doc.records.map(function (r) { return r.data; })).map(function (d) { return d.id; }) : null;
     // no order given = keep the page as it is (for rank-sorted pages that is the displayed order, not code order)
-    var order = (changes && changes.order) || (cfg.rankOnly ? displayed : doc.records.map(function (r) { return r.id; }));
+    var order = ((changes && changes.order) || (cfg.rankOnly ? displayed : allIds)).filter(kept);
+    if (displayed) displayed = displayed.filter(kept);
 
     // Validate the order is a permutation — a reorder must never drop or duplicate a product.
-    var current = doc.records.map(function (r) { return r.id; });
+    // (Removing is its own explicit list, never a side effect of the ranking.)
+    var current = allIds.filter(kept);
     if (order.length !== current.length || current.some(function (id) { return order.indexOf(id) < 0; }))
       throw new Error('New ranking must contain exactly the same products');
 
@@ -223,8 +231,11 @@
           var dflt = (cfg.defaults || {})[path];
           if (path.indexOf('.') < 0 && dflt !== undefined) {
             if (JSON.stringify(ed[path]) === JSON.stringify(dflt)) return; // absent already means this value
-            // add the field as the record's first property, on its own line
-            edits.push({ start: rec.node.start + 1 - b.from, end: rec.node.start + 1 - b.from, text: '\n' + path + ':' + lit(ed[path]) + ',' });
+            // add the field as the record's first property: on its own line in a multi-line module,
+            // quoted like the record's other keys in a JSON-style one (VHIS / PA)
+            var jsonKeys = /^\s*"/.test(html.slice(rec.node.start + 1, rec.node.start + 40));
+            var oneLine = html.slice(rec.node.start, rec.node.end).indexOf('\n') < 0 && cfg.quote === '"';
+            edits.push({ start: rec.node.start + 1 - b.from, end: rec.node.start + 1 - b.from, text: (oneLine ? '' : '\n') + (jsonKeys ? '"' + path + '"' : path) + ':' + lit(ed[path]) + ',' });
             return;
           }
           // a parent that is null today ("expiry:null") → write it as an object holding the new value
@@ -258,7 +269,7 @@
     // The last block runs to the array's closing "]" but may lack a trailing newline; make sure
     // every block ends with a newline before the next one starts, so a moved last block cannot glue
     // onto the following START comment.
-    var layout = cfg.rankOnly ? current : order; // rankOnly: blocks keep their place
+    var layout = cfg.rankOnly ? current : order; // rankOnly: blocks keep their place (removed ones are already out)
     var multiLine = html.slice(doc.blocks[0].from, doc.blocks[doc.blocks.length - 1].to).indexOf('\n') >= 0;
     var body = layout.map(function (id, n) {
       var t = blockText(doc.records[byId[id]], byId[id], n === layout.length - 1);
@@ -268,13 +279,43 @@
     var lastBlockEnd = doc.blocks[doc.blocks.length - 1].to;
     var out = html.slice(0, doc.blocks[0].from) + body + html.slice(lastBlockEnd);
     // If nothing at all changed, return the input exactly (guards against whitespace normalisation).
-    var noOrderChange = !rankChanged;
+    var noOrderChange = !rankChanged && !removed.length;
     var noField = order.every(function (id) {
       var r = doc.records[byId[id]], ed = effective[id];
       return Object.keys(ed).every(function (p) { var n = nodeAt(r.node, p); var v = n ? toJS(n) : (cfg.defaults || {})[p]; return (n || v !== undefined) && JSON.stringify(v) === JSON.stringify(ed[p]); });
     });
     if (noOrderChange && noField) return html;
-    return out;
+    return withHideLine(out, cfg);
+  }
+
+  /* ===== 3a. Hide switch =====
+     A hidden product keeps its data (enabled:false) so it can be switched back on. The page only drops it
+     if the product-data module filters the list right after it is defined — the CI module has done this
+     since 2026-09-28. Pages without that line get it added, once, the first time a product is hidden.
+     It sits in product-data (not scripts) so a hide can never be half-published. */
+  var HIDE_RE = /\.filter\(\s*function\s*\(\s*(\w+)\s*\)\s*\{\s*return\s+\1\.enabled\s*!==\s*false;?\s*\}\s*\)/;
+  function hideLine(cfg) {
+    var t = cfg.arrayVar + (cfg.arrayPath ? '.' + cfg.arrayPath : '');
+    return '/* PCT editor: products switched off (enabled:false) stay in the data but are not shown */ ' + t + '=' + t + '.filter(function(p){return p.enabled!==false});';
+  }
+  function needsHideLine(html, cfg) { return !!cfg.hideable && !cfg.hideBuiltIn && !HIDE_RE.test(html); }
+  // where the "var P=[…];" / "var DATA={…};" statement ends
+  function statementEnd(html, cfg) {
+    var m = new RegExp('\\bvar\\s+' + cfg.arrayVar + '\\s*=\\s*[\\[{]').exec(html);
+    var e = parseValueAt(html, m.index + m[0].length - 1).end, t = e;
+    while (html[t] === ' ' || html[t] === '\t') t++;
+    return html[t] === ';' ? t + 1 : e;
+  }
+  function withHideLine(html, cfg) {
+    if (!needsHideLine(html, cfg)) return html;
+    if (!load(html, cfg).records.some(function (r) { return r.data.enabled === false; })) return html;
+    var at = statementEnd(html, cfg);
+    return html.slice(0, at) + '\n' + hideLine(cfg) + html.slice(at);
+  }
+  // the order visitors see: page rules (badge first, rank) and then hidden products dropped
+  function visible(cfg, list) {
+    var l = cfg.displayOrder ? cfg.displayOrder(list) : list;
+    return cfg.hideable ? l.filter(function (d) { return d.enabled !== false; }) : l;
   }
 
   /* ===== 3b. Add products: append records at the end of the list, in the module's own style ===== */
@@ -302,12 +343,15 @@
 
     // 4b. Same products in, same products out.
     var bIds = before.records.map(function (r) { return r.id; }), aIds = after.records.map(function (r) { return r.id; });
-    bIds.forEach(function (id) { if (aIds.indexOf(id) < 0) errors.push('Product "' + id + '" has gone missing.'); });
+    bIds.forEach(function (id) { if (aIds.indexOf(id) < 0 && (cfg.allowRemovedIds || []).indexOf(id) < 0) errors.push('Product "' + id + '" has gone missing.'); });
+    if (!aIds.length) errors.push('No products left in the list.');
     aIds.forEach(function (id) { if (bIds.indexOf(id) < 0 && (cfg.allowNewIds || []).indexOf(id) < 0) errors.push('Unexpected new product "' + id + '".'); });
 
     // 4c. Everything outside the data array must be byte-identical.
     var outsideBefore = beforeHtml.slice(0, before.arr.start) + beforeHtml.slice(before.arr.end);
     var outsideAfter = afterHtml.slice(0, after.arr.start) + afterHtml.slice(after.arr.end);
+    // the one line the tool itself adds outside the list: the hide filter (see 3a)
+    if (cfg.hideable && outsideBefore !== outsideAfter && !HIDE_RE.test(beforeHtml)) outsideAfter = outsideAfter.replace('\n' + hideLine(cfg), '');
     if (outsideBefore !== outsideAfter && !cfg.allowOutside) errors.push('Code outside the product list changed. The tool only edits the product list, so this should never happen — stop and tell Clara.');
 
     // 4d. Per-product field rules from the page config.
@@ -369,6 +413,10 @@
         after.records.forEach(function (r) { var v = getPath(r.data, lk.field); if (keys.indexOf(v) < 0) errors.push(cfg.productLabel(r.data) + ': ' + lk.field + ' "' + v + '" is not in ' + name + '.'); });
       });
     });
+    // 4d3. A product switched off must really disappear from the page.
+    if (needsHideLine(afterHtml, cfg)) after.records.forEach(function (r) {
+      if (r.data.enabled === false) errors.push(cfg.productLabel(r.data) + ' is switched off, but this module has no line that hides switched-off products, so it would still show. Switch it off with the form, not in the code.');
+    });
     // 4e. Lookups keyed by product id (e.g. SOCIAL_PROOF) must still cover every product.
     (cfg.idMaps || []).forEach(function (name) {
       var mm = new RegExp('\\bvar\\s+' + name + '\\s*=\\s*\\{').exec(afterHtml);
@@ -399,12 +447,15 @@
   function changeList(beforeHtml, afterHtml, cfg) {
     var a = load(beforeHtml, cfg), b = load(afterHtml, cfg), out = [];
     // Ranking = the order visitors see (cfg.displayOrder applies page rules such as badge-first or hidden products).
-    var vis = function (doc) { var ds = doc.records.map(function (r) { return r.data; }); return cfg.displayOrder ? cfg.displayOrder(ds) : ds; };
+    var vis = function (doc) { return visible(cfg, doc.records.map(function (r) { return r.data; })); };
     var va = vis(a), vb = vis(b), idsOf = function (l) { return l.map(function (d) { return d.id; }).join(); };
     if (idsOf(va) !== idsOf(vb)) {
       var lst = function (l) { return l.map(function (d, n) { return (n + 1) + '. ' + cfg.productLabel(d); }).join('\n'); };
       out.push({ product: 'Ranking', field: 'Order on the page', before: lst(va), after: lst(vb) });
     }
+    a.records.forEach(function (r) {
+      if (!b.records.some(function (x) { return x.id === r.id; })) out.push({ product: cfg.productLabel(r.data), field: 'Product', before: 'In the code (id ' + r.id + ')', after: 'Removed: deleted from the code' });
+    });
     b.records.forEach(function (r) {
       var old = a.records.filter(function (x) { return x.id === r.id; })[0];
       if (!old) { out.push({ product: cfg.productLabel(r.data), field: 'New product', before: '', after: 'Added (id ' + r.id + ')' }); return; }
@@ -447,6 +498,6 @@
     return ops.filter(function (o) { return o.t !== '='; });
   }
 
-  var api = { appendRecords: appendRecords, lit: lit, parseValueAt: parseValueAt, toJS: toJS, nodeAt: nodeAt, load: load, build: build, check: check, changeList: changeList, lineDiff: lineDiff, parseZhDate: parseZhDate };
+  var api = { appendRecords: appendRecords, lit: lit, parseValueAt: parseValueAt, toJS: toJS, nodeAt: nodeAt, load: load, build: build, check: check, changeList: changeList, lineDiff: lineDiff, parseZhDate: parseZhDate, visible: visible, hideLine: hideLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PCTEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

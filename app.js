@@ -183,7 +183,7 @@
     if (!skipFp && m.fingerprint && text.indexOf(m.fingerprint) < 0) { s.err = 'This does not look like the ' + m.file + ' module. Its code should start with ' + m.find + '. Check you opened the right module in HubSpot.'; s.fpMismatch = true; return; }
     var self = M.safety(text, text);
     if (!self.ok) { s.err = 'The code you pasted already has a problem: ' + self.errors.join(' ') + ' Fix it with "Edit code directly" after loading, or restore the last working version in HubSpot.'; }
-    s.original = text; s.loaded = true; s.copied = false; s.allowHookRemoval = false; s.structural = false; s.fromCode = false;
+    s.original = text; s.loaded = true; s.copied = false; s.allowHookRemoval = false; s.structural = false; s.fromCode = false; s.removed = []; s.removedLabel = {};
     s.mode = m.editor === 'code' ? 'code' : 'form';
     s.code = text;
     try { initForm(m, s, text); } catch (e) { s.mode = 'code'; s.err = 'The form could not read this module (' + e.message + '). You can still edit the code directly.'; }
@@ -225,9 +225,33 @@
   // rankOnly pages (VHIS): the list you arrange IS the order; rank numbers are written from it
   function baseOrder(doc) { var c = cfg(), ids = doc.records.map(function (r) { return r.id; }); return c.rankOnly ? c.displayOrder(doc.records.map(function (r) { return r.data; })).map(function (d) { return d.id; }) : ids; }
   function shownIds(s, ids) {
-    var c = cfg(); if (c.rankOnly) return ids.slice();
-    var list = ids.map(function (id) { return curData(s, id); });
-    return (c.displayOrder ? c.displayOrder(list) : list).map(function (d) { return d.id; });
+    var c = cfg(), list = ids.map(function (id) { return curData(s, id); });
+    if (c.rankOnly) return list.filter(function (d) { return !c.hideable || d.enabled !== false; }).map(function (d) { return d.id; });
+    return E.visible(c, list).map(function (d) { return d.id; });
+  }
+  /* Hide = switch off (data kept, one click to bring back). Remove = delete from the code (Clara, 2026-12-08). */
+  function removeProduct(s, id) {
+    var c = cfg(), label = prodLabel(s, id);
+    if (s.order.length <= 1) return alert('This is the last product on the page. It cannot be removed.');
+    var msg = 'Remove "' + label + '" from the page code?\n\nIt is deleted, not hidden: to bring it back later you would need the old version from HubSpot\'s revision history.' +
+      (c.hideable ? '\n\nIf it may come back (e.g. a paused offer), press Cancel and use Hide instead.' : '') +
+      '\n\nAny banner or reward linked to this plan stops showing it.';
+    if (!confirm(msg)) return;
+    s.removed = (s.removed || []).concat(id); (s.removedLabel || (s.removedLabel = {}))[id] = label;
+    s.order = s.order.filter(function (x) { return x !== id; });
+    delete s.fields[id]; if (s.sel === id) s.sel = null;
+    // untick it in every reward (OSI) so the rewards check does not block the copy
+    var rv = rwVar(), rd = rv && rwData(s, rv);
+    if (rd) rwKeys(s, rv, rd).forEach(function (k) { var r = rwCur(s, rv, rd, k); if ((r.products || []).indexOf(id) >= 0) rwSet(s, rv, rd, k, 'products', r.products.filter(function (x) { return x !== id; })); });
+    s.copied = false; all();
+  }
+  function unremoveProduct(s, id) {
+    s.removed = (s.removed || []).filter(function (x) { return x !== id; });
+    if (!rec(s, id)) { s.removed.push(id); return alert('This product was already gone when the module was last rebuilt (after Add a plan). Load the module again to start over.'); }
+    // back where it was in the module, among the products still listed
+    var base = baseOrder(s.doc), after = base.slice(base.indexOf(id) + 1).filter(function (x) { return s.order.indexOf(x) >= 0; })[0];
+    var at = after ? s.order.indexOf(after) : s.order.length; s.order.splice(at, 0, id);
+    s.copied = false; all();
   }
   function renderProductsModule(m, s) {
     if (!m.vars) return renderProducts(m, s);
@@ -332,6 +356,14 @@
       hidden.forEach(function (id) { h += rankRow(s, id, -1, 0, origShown); });
       h += '</ol>';
     }
+    if ((s.removed || []).length) {
+      h += '<h3>Removed from the code</h3><p class="hint">Deleted when you paste the new code. Undo puts the product back exactly as it was.</p><ol class="rank-list">';
+      s.removed.forEach(function (id) {
+        h += '<li class="rank-item off"><div class="rank-pos">✕</div><div></div><div><div class="rank-name">' + esc((s.removedLabel || {})[id] || id) + '<span class="moved">removed</span></div><div class="rank-meta">id ' + esc(id) + '</div></div>' +
+          '<div class="row"><button class="btn sm" data-unremove="' + esc(id) + '">Undo remove</button></div></li>';
+      });
+      h += '</ol>';
+    }
     return h + (m.note ? '<p class="muted" style="margin-top:8px">' + esc(m.note) + '</p>' : '') + '</div>';
   }
   function rankRow(s, id, n, total, origShown) {
@@ -342,6 +374,7 @@
       '<div><div class="rank-name">' + esc(c.productLabel(d)) + moved + (isEdited(s, id) ? '<span class="edited">edited</span>' : '') + '</div>' +
       '<div class="rank-meta">' + esc(c.productSub(d)) + (code ? ' · code ' + esc(code) : '') + '</div></div><div class="row">' +
       (n >= 0 ? '<button class="btn sm" data-up="' + n + '" ' + (n === 0 ? 'disabled' : '') + ' aria-label="Move up">↑</button><button class="btn sm" data-down="' + n + '" ' + (n === total - 1 ? 'disabled' : '') + ' aria-label="Move down">↓</button>' : '') +
+      (c.hideable ? '<button class="btn sm" data-hide="' + esc(id) + '" data-on="' + (n < 0 ? 1 : 0) + '">' + (n < 0 ? 'Show' : 'Hide') + '</button>' : '') +
       '<button class="btn sm" data-edit="' + esc(id) + '">' + (s.sel === id ? 'Close' : 'Edit') + '</button></div></li>';
     if (s.sel === id) h += '<li>' + renderProductForm(s, id) + '</li>';
     return h;
@@ -620,7 +653,11 @@
       if (changed && f.type !== 'tags' && f.type !== 'toggle') h += '<div class="was">Was: ' + esc(o == null ? '(empty)' : o) + '</div>';
       h += '</div>';
     });
-    return h + '<div class="row"><button class="btn sm" data-undo="' + esc(id) + '">Undo changes to this product</button></div></div>';
+    h += '<div class="row"><button class="btn sm" data-undo="' + esc(id) + '">Undo changes to this product</button></div>';
+    h += '<h3>Remove this product</h3><p class="hint">' + (c.hideable ? 'To take it off the page for now, use <b>Show on the page</b> above (or Hide in the ranking): the data stays and it comes back in one click. ' : '') +
+      'Remove deletes it from the code for good, e.g. a plan the provider has stopped selling.</p>' +
+      '<div class="row"><button class="btn sm danger" data-remove="' + esc(id) + '">Remove from the page…</button></div>';
+    return h + '</div>';
   }
 
   /* ---------- content (HTML modules) ---------- */
@@ -868,6 +905,9 @@
     if (t.dataset.up != null) return move(s, +t.dataset.up, +t.dataset.up - 1);
     if (t.dataset.down != null) return move(s, +t.dataset.down, +t.dataset.down + 1);
     if (t.dataset.edit) { s.sel = s.sel === t.dataset.edit ? null : t.dataset.edit; return renderRight(); }
+    if (t.dataset.hide) { setP(s, t.dataset.hide, 'enabled', t.dataset.on === '1'); s.copied = false; return all(); }
+    if (t.dataset.remove) return removeProduct(s, t.dataset.remove);
+    if (t.dataset.unremove) return unremoveProduct(s, t.dataset.unremove);
     if (t.dataset.undo) { delete s.fields[t.dataset.undo]; s.copied = false; return all(); }
     if (t.dataset.xlread) { var xv = (m.vars || []).filter(function (x) { return x.v === s.vtab; })[0]; excelRead(s, xv, t.dataset.xlread); var keep = {}; document.querySelectorAll('[data-xltext]').forEach(function (ta) { keep[ta.dataset.xltext] = ta.value; }); renderRight(); document.querySelectorAll('[data-xltext]').forEach(function (ta) { ta.value = keep[ta.dataset.xltext] || ''; }); var pv = document.querySelector('.xlprev'); if (pv) pv.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
     if (t.id === 'xlApply') { excelApply(s); return; }

@@ -23,6 +23,7 @@
 
   /* ===== Life (ZH + EN share one data shape) ===== */
   var LIFE_FIELDS = [
+    { path: 'enabled', label: 'Show on the page', group: 'Product', type: 'toggle', hint: 'Off = the product stays in the data but is hidden from the page.' },
     { path: 'name.zh', label: '產品名稱 (中)', group: 'Product', type: 'text' },
     { path: 'name.en', label: 'Product name (EN)', group: 'Product', type: 'text' },
     { path: 'tags', label: 'Tags 標籤', group: 'Product', type: 'tags', langs: ['zh', 'en'], colours: [
@@ -43,6 +44,8 @@
       logo: function (d) { return d.logo; },
       // Ranking = order of P (scripts never reads rank). rank / rankClass are kept in step for readers.
       rank: { field: 'rank', classField: 'rankClass', classFor: function (n) { return n <= 3 ? 'rank-' + n : 'rank-other'; } },
+      // Hide/remove (Clara, 2026-12-08): the first hide adds the P=P.filter(…) line to this module (engine 3a)
+      hideable: true, defaults: { enabled: true },
       fields: LIFE_FIELDS,
       required: ['id', 'insurer', 'providerId', 'name.zh', 'logo', 'url'],
       urlFields: ['url', 'logo'],
@@ -72,7 +75,7 @@
       { file: 'seo-content', editor: 'content', fingerprint: 'Component: SEO Content', find: '<!-- Component: SEO Content Section -->', what: lang === 'zh' ? 'SEO article. (The extra article text below it is a HubSpot rich-text module — edit that directly in HubSpot.)' : 'SEO article' },
       { file: 'footer-cta', editor: 'content', fingerprint: 'Component: Footer CTA', find: '<!-- Component: Footer CTA -->', what: 'Bottom call-to-action (text set in scripts › Page text)' },
       { file: 'sticky-elements', editor: 'content', fingerprint: 'Component: Sticky Elements', find: '<!-- Component: Sticky Elements', what: 'Sticky buy button, compare tray, compare pop-up' },
-      { file: 'product-data', editor: 'products', fingerprint: 'PRODUCT DATA', find: '<script> /* ===== PRODUCT DATA ===== */', what: 'Ranking, product names, tags, offers, promo codes, apply links',
+      { file: 'product-data', editor: 'products', fingerprint: 'PRODUCT DATA', find: '<script> /* ===== PRODUCT DATA ===== */', what: 'Ranking, show/hide, remove, product names, tags, offers, promo codes, apply links',
         vars: [{ v: '@tags', title: 'Tags 標籤', kind: 'productTags', field: 'tags' }],
         note: 'Premiums are in the scripts module › Premium table. Coverage, pros/cons and documents → "Edit code directly".' },
       { file: 'scripts', editor: 'scripts', fingerprint: 'var PREMIUM_RATES', find: '<script> /* ===== i18n ===== */', what: 'Page text (hero, FAQ, labels) and premium tables',
@@ -104,6 +107,7 @@
 
   /* ===== Overseas Student Insurance (繁中 only) ===== */
   var OSI_FIELDS = [
+    { path: 'enabled', label: 'Show on the page', group: 'Product', type: 'toggle', hint: 'Off = the product stays in the data but is hidden from the page.' },
     { path: 'name', label: '計劃名稱', group: 'Product', type: 'text' },
     { path: 'iss', label: '保險公司代碼 Insurer code', group: 'Product', type: 'text', hint: 'Must be a code in the 保險公司名單 Insurers tab (e.g. starr, axa). It sets the insurer name and logo on the card.' },
     { path: 'badge', label: '角標 Badge', group: 'Product', type: 'text-null', hint: 'Leave empty for no badge. Products with a badge always show above products without one.' },
@@ -135,7 +139,7 @@
       modules: lifeModules('zh'),
       shortcuts: [
         { label: 'Premiums', file: 'scripts', tab: 'PREMIUM_RATES' },
-        { label: 'Ranking & offers', file: 'product-data', tab: 'products' },
+        { label: 'Ranking, show/hide & offers', file: 'product-data', tab: 'products' },
         { label: 'Tags', file: 'product-data', tab: '@tags' },
         { label: 'Banners', file: 'promo-banner' },
         { label: 'Page text', file: 'scripts', tab: 'T' }
@@ -153,7 +157,7 @@
       modules: lifeModules('en'),
       shortcuts: [
         { label: 'Premiums', file: 'scripts', tab: 'PREMIUM_RATES' },
-        { label: 'Ranking & offers', file: 'product-data', tab: 'products' },
+        { label: 'Ranking, show/hide & offers', file: 'product-data', tab: 'products' },
         { label: 'Tags', file: 'product-data', tab: '@tags' },
         { label: 'Banners', file: 'promo-banner' },
         { label: 'Page text', file: 'scripts', tab: 'T' }
@@ -186,7 +190,7 @@
         { file: 'seo-content', editor: 'content', fingerprint: 'Component: SEO Content', find: '<!-- Component: SEO Content Section', what: 'SEO article' },
         { file: 'footer-cta', editor: 'content', fingerprint: 'Component: Footer CTA', find: '<!-- Component: Footer CTA -->', what: 'Bottom call-to-action (text set in scripts › Page text)' },
         { file: 'sticky-elements', editor: 'content', fingerprint: 'Component: Sticky Elements', find: '<!-- Component: Sticky Elements', what: 'Sticky buy button, compare tray, compare pop-up' },
-        { file: 'product-data', editor: 'products', fingerprint: 'var PREMIUM_RATES', find: '<!-- ══════ 產品資料 PRODUCT DATA', what: 'Ranking, show/hide, names, tags, offers, codes, apply links, premium table, FAQ',
+        { file: 'product-data', editor: 'products', fingerprint: 'var PREMIUM_RATES', find: '<!-- ══════ 產品資料 PRODUCT DATA', what: 'Ranking, show/hide, remove, names, tags, offers, codes, apply links, premium table, FAQ',
           vars: [
             { v: '@tags', title: 'Tags 標籤', kind: 'productTags', field: 'tags' },
             // CI cells: [original, discounted|null] or {n:'note shown instead of a price'}; no 'NA'
@@ -208,7 +212,7 @@
         // Ranking = order of P among products that are switched on (scripts filters enabled!==false, never reads rank).
         rank: { field: 'rank' },
         displayOrder: function (list) { return list.filter(function (d) { return d.enabled !== false; }); },
-        defaults: { enabled: true },
+        hideable: true, defaults: { enabled: true }, // the filter line has been in this module since 2026-09-28
         fields: CI_FIELDS,
         required: ['id', 'insurer', 'providerId', 'name.zh', 'logo', 'url'],
         urlFields: ['url', 'logo'],
@@ -226,7 +230,7 @@
       hubspotPage: 'Overseas Student Insurance — 繁中',
       shortcuts: [
         { label: 'Premiums', file: 'product-data', tab: '@premiums' },
-        { label: 'Ranking & offers', file: 'product-data', tab: 'products' },
+        { label: 'Ranking, show/hide & offers', file: 'product-data', tab: 'products' },
         { label: 'Rewards 獎賞', file: 'product-data', tab: 'REWARDS' },
         { label: 'Tags (badges)', file: 'product-data', tab: '@tags' },
         { label: 'FAQ', file: 'product-data', tab: 'FAQS' },
@@ -245,7 +249,7 @@
         { file: 'seo-content', editor: 'content', fingerprint: '<!-- SEO CONTENT -->', find: '<!-- SEO CONTENT -->', what: 'SEO article' },
         { file: 'footer-cta', editor: 'content', fingerprint: '<!-- FOOTER CTA -->', find: '<!-- FOOTER CTA -->', what: 'Bottom call-to-action' },
         { file: 'sticky-elements', editor: 'content', fingerprint: '<!-- STICKY BOTTOM CTA -->', find: '<!-- STICKY BOTTOM CTA -->', what: 'Sticky bottom bar, compare tray, compare pop-up' },
-        { file: 'product-data', editor: 'products', fingerprint: 'var ISSUERS', find: '<!-- ══════ 產品資料 PRODUCT DATA', what: 'Ranking, prices, discounts, codes, badges, coverage amounts, links, FAQ',
+        { file: 'product-data', editor: 'products', fingerprint: 'var ISSUERS', find: '<!-- ══════ 產品資料 PRODUCT DATA', what: 'Ranking, show/hide, remove, prices, discounts, codes, badges, coverage amounts, links, FAQ',
           vars: [
             { v: '@tags', title: 'Badges 角標', kind: 'productTags', field: 'badge' },
             { v: '@premiums', title: 'Premiums 保費', kind: 'productColumns',
@@ -273,7 +277,8 @@
         displayOrder: function (list) { return list.filter(function (d) { return d.badge; }).concat(list.filter(function (d) { return !d.badge; })); },
         fields: OSI_FIELDS,
         // most plans leave these out; absent = the card's default, so filling one in adds it to that plan
-        defaults: { destLabel: null, badgeIcon: null },
+        defaults: { destLabel: null, badgeIcon: null, enabled: true },
+        hideable: true,
         required: ['id', 'iss', 'name', 'url', 'dest', 'dur'],
         urlFields: ['url', 'leaflet', 'policy'],
         numberFields: [{ path: 'price' }, { path: 'disc', nullable: true }, { path: 'med' }, { path: 'acc' }, { path: 'tui' }, { path: 'edu' }],
@@ -288,7 +293,7 @@
       hubspotPage: 'VHIS 自願醫保 — 繁中',
       shortcuts: [
         { label: 'Premiums', file: '08 product data', tab: '@premiums' },
-        { label: 'Ranking & offers', file: '08 product data', tab: 'products' },
+        { label: 'Ranking, show/hide & offers', file: '08 product data', tab: 'products' },
         { label: 'Tags', file: '08 product data', tab: '@tags' },
         { label: 'Add a plan', file: '08 product data', tab: '@add' },
         { label: 'Banners', file: '09 banner', tab: 'BANNERS' }
@@ -302,7 +307,7 @@
         { file: '05 results + banners', editor: 'content', fingerprint: 'MODULE 05 —', find: '<!-- ═══ MODULE 05 — Results bar + sidebar + product list', what: 'Results bar, filters, banner slots. Banner images and alt text are in 09 banner.' },
         { file: '06 tax note', editor: 'content', fingerprint: 'MODULE 06 —', find: '<!-- ═══ MODULE 06 — Tax deduction note', what: 'Tax deduction note' },
         { file: '07 overlays', editor: 'content', fingerprint: 'MODULE 07 —', find: '<!-- ═══ MODULE 07 — Tooltip, compare tray', what: 'Tooltip, compare tray, compare pop-up, filter sheet' },
-        { file: '08 product data', editor: 'products', fingerprint: 'MODULE 08 —', find: '<!-- ═══ MODULE 08 — Product data', what: 'Ranking, plan names, tags, offers, codes, offer end dates, apply links, premiums',
+        { file: '08 product data', editor: 'products', fingerprint: 'MODULE 08 —', find: '<!-- ═══ MODULE 08 — Product data', what: 'Ranking, show/hide, remove, plan names, tags, offers, codes, offer end dates, apply links, premiums',
           vars: [{ v: '@tags', title: 'Tags 標籤', kind: 'productTags', field: 'tags' },
             { v: '@add', title: 'Add a plan 新增計劃', kind: 'addPlan', banner: '09 banner' },
             { v: '@premiums', title: 'Premiums 保費', kind: 'productRates', path: 'premiums', discPath: 'discount.prices', tiersPath: 'deductibleTiers',
@@ -331,7 +336,9 @@
         displayOrder: function (list) {
           return list.slice().sort(function (a, b) { var ra = a.rank == null ? Infinity : a.rank, rb = b.rank == null ? Infinity : b.rank; return ra - rb || String(a.name).localeCompare(String(b.name)); });
         },
+        hideable: true, defaults: { enabled: true },
         fields: [
+          { path: 'enabled', label: 'Show on the page', group: 'Product', type: 'toggle', hint: 'Off = the product stays in the data but is hidden from the page.' },
           { path: 'name', label: '計劃名稱', group: 'Product', type: 'text' },
           { path: 'tags', label: 'Tags 標籤', group: 'Product', type: 'strtags' },
           { path: 'offer.text', label: '優惠內容', group: 'Offer', type: 'textarea' },
@@ -359,7 +366,7 @@
       hubspotPage: 'Personal Accident 個人意外 — 繁中',
       shortcuts: [
         { label: 'Premiums', file: '08 product data', tab: '@premiums' },
-        { label: 'Ranking & offers', file: '08 product data', tab: 'products' },
+        { label: 'Ranking, show/hide & offers', file: '08 product data', tab: 'products' },
         { label: 'Tags', file: '08 product data', tab: '@tags' },
         { label: 'Logos', file: '09 behaviour', tab: 'LOGOS' }
       ],
@@ -368,7 +375,7 @@
         { file: '03 hero', editor: 'content', fingerprint: 'MODULE 03 —', find: 'MODULE 03 — Hero', what: 'Hero heading and intro' },
         { file: '05 results + products', editor: 'content', fingerprint: 'MODULE 05 —', find: 'MODULE 05 — Results bar + sidebar + product list', what: 'Results bar, filters (投保年齡, 職業類別, 醫療保障, 保險公司) and the product list container' },
         { file: '07 overlays', editor: 'content', fingerprint: 'MODULE 07 —', find: 'MODULE 07 — Tooltip, compare tray', what: 'Tooltip, compare tray, compare pop-up, filter sheet' },
-        { file: '08 product data', editor: 'products', fingerprint: 'MODULE 08 —', find: 'MODULE 08 — Product data', what: 'Ranking, plan names, 醫療保障 type, tags, offers, codes, offer end dates, apply links, premiums',
+        { file: '08 product data', editor: 'products', fingerprint: 'MODULE 08 —', find: 'MODULE 08 — Product data', what: 'Ranking, show/hide, remove, plan names, 醫療保障 type, tags, offers, codes, offer end dates, apply links, premiums',
           vars: [{ v: '@tags', title: 'Tags 標籤', kind: 'productTags', field: 'tags' },
             { v: '@premiums', title: 'Premiums 保費', kind: 'productRates', path: 'premiums', discPath: 'discount.prices', tiersPath: 'deductibleTiers',
               priceLabel: '保費 Premium (HK$/yr)', groupLabel: '職業類別 Occupation',
@@ -397,7 +404,9 @@
             var ra = a.d.rank == null ? Infinity : a.d.rank, rb = b.d.rank == null ? Infinity : b.d.rank; return ra - rb || a.i - b.i;
           }).map(function (x) { return x.d; });
         },
+        hideable: true, defaults: { enabled: true },
         fields: [
+          { path: 'enabled', label: 'Show on the page', group: 'Product', type: 'toggle', hint: 'Off = the product stays in the data but is hidden from the page.' },
           { path: 'name', label: '計劃名稱', group: 'Product', type: 'text' },
           { path: 'planType', label: '醫療保障 Medical cover (filter)', group: 'Product', type: 'select', options: [
             { value: '需要醫療保障', label: '需要醫療保障 With medical cover' }, { value: '不需要醫療保障', label: '不需要醫療保障 Without medical cover' }] },
@@ -430,7 +439,7 @@
       modules: [
         { file: 'd11-game-deck.js', editor: 'products', fingerprint: 'D11 CARD DATA', find: '<script src="https://www.moneyhero.com.hk/hubfs/assets_moneyhero/campaign-game/d11-game-deck.js',
           hosted: { url: 'https://www.moneyhero.com.hk/hubfs/assets_moneyhero/campaign-game/d11-game-deck.js', folder: 'assets_moneyhero/campaign-game' },
-          what: 'Eligible cards: order, show/hide, MoneyHero rewards, gift list, offer end date, apply links and button text',
+          what: 'Eligible cards: order, show/hide, remove, MoneyHero rewards, gift list, offer end date, apply links and button text',
           note: 'Card features (卡片特色) and 信用卡詳細資料 rows → "Edit code directly". The ITM tag is added to apply links automatically.' },
         // the page's custom-HTML module: links the CSS/JS files (?v=) and holds the form.io, T&C and reward-form URLs
         { file: 'custom HTML module', editor: 'code', fingerprint: 'id="mh-d11-game"', find: '<!-- MoneyHero HK · 雙11手速王爭霸戰', linksHosted: 0,
@@ -446,6 +455,7 @@
         // Page order = CARDS order among cards that are switched on.
         displayOrder: function (list) { return list.filter(function (d) { return d.enabled !== false; }); },
         defaults: { enabled: true },
+        hideable: true, hideBuiltIn: true, // the campaign's game.js skips enabled:false cards itself
         fields: [
           { path: 'enabled', label: 'Show on the page', group: 'Card', type: 'toggle', hint: 'Off = the card stays in the file but is hidden, and the filter counts update.' },
           { path: 'name', label: '信用卡名稱', group: 'Card', type: 'text' },

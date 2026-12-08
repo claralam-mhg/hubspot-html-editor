@@ -6,6 +6,7 @@
 
    state shape per editor (s.mode is 'form' or 'code'; s.original = pasted code; s.code = code-mode text):
      products : s.doc = PCTEngine.load(code, page.data), s.order = [ids], s.fields = { id: { path: value } }
+                s.removed = [ids] deleted from the code (Remove button); hidden = fields[id].enabled false
      content / banner : s.base = code, s.fields = PCTModules.htmlFields(code, {overriddenIds}), s.edits = { fieldIdx: value },
                         s.structural = true after a banner add/remove
      scripts  : s.base = code, s.vedits = { 'VAR|path': { v, path, value } }
@@ -19,7 +20,7 @@
   function output(page, m, s) {
     if (s.mode === 'code') return s.code;
     if (m.editor === 'products') {
-      var built = E.build(s.doc, { order: s.order, fields: s.fields });
+      var built = E.build(s.doc, { order: s.order, fields: s.fields, remove: s.removed || [] });
       var ve = Object.keys(s.vedits || {}).map(function (k) { return s.vedits[k]; });
       return ve.length ? M.applyVars(built, ve) : built;
     }
@@ -36,7 +37,7 @@
     res.errors = res.errors.concat(safe.errors); res.warnings = res.warnings.concat(safe.warnings);
     if (m.editor === 'products') {
       var tablesEdited = Object.keys(s.vedits || {}).length > 0; // premium table / FAQ live outside the product list
-      var c = E.check(s.original, out, Object.assign({}, cfg(), { allowOutside: s.mode === 'code' || s.fromCode || tablesEdited, allowNewIds: s.added || [] }));
+      var c = E.check(s.original, out, Object.assign({}, cfg(), { allowOutside: s.mode === 'code' || s.fromCode || tablesEdited, allowNewIds: s.added || [], allowRemovedIds: s.removed || [] }));
       res.errors = res.errors.concat(c.errors.filter(function (x) { return res.errors.indexOf(x) < 0; }));
       res.warnings = res.warnings.concat(c.warnings);
       if (s.mode !== 'code') res.errors = res.errors.concat(productPatternErrors(page, s));
