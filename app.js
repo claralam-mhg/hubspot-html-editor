@@ -263,7 +263,7 @@
     if (vv.kind === 'productColumns') return h + excelPanel(s, vv) + renderProductColumns(s, vv);
     if (vv.kind === 'productTags') return h + renderProductTags(s, vv);
     if (vv.kind === 'addPlan') return h + renderAddPlan(m, s, vv);
-    if (vv.kind === 'productRates') return h + excelPanel(s, vv) + renderProductRates(s, vv);
+    if (vv.kind === 'productRates') return h + (vv.addDiscount ? '' : excelPanel(s, vv)) + renderProductRates(s, vv);
     if (vv.kind === 'rewards') return h + renderRewards(s, vv);
     return h + renderVar(m, s, vv);
   }
@@ -527,7 +527,7 @@
     var h = '<div class="card"><div class="row" style="align-items:flex-end">' +
       '<div class="field" style="flex:2;min-width:220px"><label>Plan</label><select id="vp">' + ids.map(function (id) { return '<option value="' + esc(id) + '"' + (id === s.vp ? ' selected' : '') + '>' + esc(c.productLabel(curData(s, id))) + '</option>'; }).join('') + '</select></div>' +
       '<div class="field" style="flex:1;min-width:160px"><label>' + esc(v.groupLabel || 'Group') + '</label><select id="vg">' + groups.map(function (g) { return '<option' + (g === s.vg ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select></div></div>';
-    if (v.addDiscount) h = h + '</div>' + discountPanel(s, v) + '<div class="card">';
+    if (v.addDiscount) h = h + '</div>' + discountPanel(s, v) + excelPanel(s, v) + '<div class="card">'; // plan and discount first, so they are on screen when the tab opens
     h += '<p class="hint">' + (v.hint ? esc(v.hint) : 'Annual premium in HK$ by age, one column per deductible level.') + (hasDisc ? (v.addDiscount ? ' Leave a discounted box empty to show the full premium there.' : ' "First year" is the discounted first-year premium shown on the card.') : '') + '</p>';
     h += '<div class="tablewrap" style="max-height:560px;overflow:auto"><table class="rates"><thead><tr><th>Age</th>' + tiers.map(function (t) { return '<th>' + esc(t) + '</th>' + (hasDisc ? '<th>' + esc(t) + ' · ' + esc(v.discLabel || 'first year') + '</th>' : ''); }).join('') + '</tr></thead><tbody>';
     ages.forEach(function (a) {
@@ -659,6 +659,11 @@
       if (changed && f.type !== 'tags' && f.type !== 'toggle') h += '<div class="was">Was: ' + esc(o == null ? '(empty)' : o) + '</div>';
       h += '</div>';
     });
+    var dv = discVar();
+    if (dv) {
+      var dc = cur(s, id, 'discount');
+      h += '<h3>Discount 折扣</h3><p class="hint">' + (dc ? 'This plan shows a discounted price.' : 'No discount on this plan.') + '</p><div class="row"><button class="btn sm" data-disc="' + esc(id) + '">' + (dc ? 'Change or remove the discount' : 'Add a discount') + '</button></div>';
+    }
     h += '<div class="row"><button class="btn sm" data-undo="' + esc(id) + '">Undo changes to this product</button></div>';
     h += '<h3>Remove this product</h3><p class="hint">' + (c.hideable ? 'To take it off the page for now, use <b>Show on the page</b> above (or Hide in the ranking): the data stays and it comes back in one click. ' : '') +
       'Remove deletes it from the code for good, e.g. a plan the provider has stopped selling.</p>' +
@@ -923,6 +928,7 @@
     }
     if (t.id === 'addBuild') { addBuild(m, s, (m.vars || []).filter(function (x) { return x.v === '@add'; })[0]); return renderRight(); }
     if (t.id === 'addGo') { addGo(m, s, (m.vars || []).filter(function (x) { return x.v === '@add'; })[0]); return; }
+    if (t.dataset.disc) { s.vp = t.dataset.disc; s.discErr = ''; s.vtab = discVar().v; renderRight(); window.scrollTo(0, 0); return; }
     if (t.id === 'discApply') return applyDiscount(s, discVar());
     if (t.id === 'discRemove') return removeDiscount(s);
     if (t.id === 'xlCancel') { s.xl = null; return renderRight(); }

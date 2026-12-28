@@ -892,6 +892,7 @@ console.log('\nPA discounts added by PCT (Clara, 2026-12-28)');
   const PD = fs.readFileSync(path.join(here, 'fixtures/pa-2026-12-28/08-product-data.html'), 'utf8'), D = E.load(PD, pc);
   const get = (o, p) => p.split('.').reduce((x, k) => x == null ? x : x[k], o), plan = (html, id) => E.load(html, pc).records.find(r => r.id === id).data;
   const rv = fields => R.review(page, pdm, { mode: 'form', original: PD, doc: D, order: D.records.map(r => r.id).sort((a, b) => plan(PD, a).rank - plan(PD, b).rank), fields, base: PD, vedits: {}, today: '2026-12-28' });
+  t('Discounts has its own shortcut to the tab that holds it', () => assert(page.shortcuts.some(s => /Discounts/.test(s.label) && pdm.vars.some(v => v.v === s.tab && v.addDiscount)), 'shortcut'));
   const FWD = 'fwd-mysafe', AXA = 'axa-smartprotect-basic';
   const cut = (id, pct) => JSON.parse(JSON.stringify(plan(PD, id).premiums), (k, v) => typeof v === 'number' ? Math.round(v * (100 - pct)) / 100 : v);
   const disc = (extra = {}) => ({ label: '優惠價', firstYear: false, prices: cut(FWD, 10), ...extra });

@@ -365,7 +365,8 @@
       liveUrl: 'https://www.moneyhero.com.hk/zh/insurance/personal-accident',
       hubspotPage: 'Personal Accident 個人意外 — 繁中',
       shortcuts: [
-        { label: 'Premiums & discounts', file: '08 product data', tab: '@premiums' },
+        { label: 'Discounts 折扣', file: '08 product data', tab: '@premiums' },
+        { label: 'Premiums', file: '08 product data', tab: '@premiums' },
         { label: 'Ranking, show/hide & offers', file: '08 product data', tab: 'products' },
         { label: 'Tags', file: '08 product data', tab: '@tags' },
         { label: 'Logos', file: '09 behaviour', tab: 'LOGOS' }
