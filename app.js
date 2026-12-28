@@ -215,6 +215,7 @@
   function prodLabel(s, id) { return cfg().productLabel(rec(s, id).data); }
   function cur(s, id, path) {
     var e = s.fields[id]; if (e && e.hasOwnProperty(path)) return e[path];
+    if (e && /^discount\./.test(path) && e.hasOwnProperty('discount')) return get(e, path); // whole-discount edit (see setP)
     var v = get(rec(s, id).data, path); return v === undefined && cfg().defaults && path in cfg().defaults ? cfg().defaults[path] : v;
   }
   function orig(s, id, path) { var v = get(rec(s, id).data, path); return v === undefined && cfg().defaults && path in cfg().defaults ? cfg().defaults[path] : v; }
@@ -526,8 +527,9 @@
     var h = '<div class="card"><div class="row" style="align-items:flex-end">' +
       '<div class="field" style="flex:2;min-width:220px"><label>Plan</label><select id="vp">' + ids.map(function (id) { return '<option value="' + esc(id) + '"' + (id === s.vp ? ' selected' : '') + '>' + esc(c.productLabel(curData(s, id))) + '</option>'; }).join('') + '</select></div>' +
       '<div class="field" style="flex:1;min-width:160px"><label>' + esc(v.groupLabel || 'Group') + '</label><select id="vg">' + groups.map(function (g) { return '<option' + (g === s.vg ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select></div></div>';
-    h += '<p class="hint">' + (v.hint ? esc(v.hint) : 'Annual premium in HK$ by age, one column per deductible level.') + (hasDisc ? ' "First year" is the discounted first-year premium shown on the card.' : '') + '</p>';
-    h += '<div class="tablewrap" style="max-height:560px;overflow:auto"><table class="rates"><thead><tr><th>Age</th>' + tiers.map(function (t) { return '<th>' + esc(t) + '</th>' + (hasDisc ? '<th>' + esc(t) + ' · first year</th>' : ''); }).join('') + '</tr></thead><tbody>';
+    if (v.addDiscount) h = h + '</div>' + discountPanel(s, v) + '<div class="card">';
+    h += '<p class="hint">' + (v.hint ? esc(v.hint) : 'Annual premium in HK$ by age, one column per deductible level.') + (hasDisc ? (v.addDiscount ? ' Leave a discounted box empty to show the full premium there.' : ' "First year" is the discounted first-year premium shown on the card.') : '') + '</p>';
+    h += '<div class="tablewrap" style="max-height:560px;overflow:auto"><table class="rates"><thead><tr><th>Age</th>' + tiers.map(function (t) { return '<th>' + esc(t) + '</th>' + (hasDisc ? '<th>' + esc(t) + ' · ' + esc(v.discLabel || 'first year') + '</th>' : ''); }).join('') + '</tr></thead><tbody>';
     ages.forEach(function (a) {
       var p1 = v.path + '.' + a + '.' + s.vg, p2 = v.discPath + '.' + a + '.' + s.vg;
       var std = cur(s, s.vp, p1) || [], dis = hasDisc ? (cur(s, s.vp, p2) || []) : [], so = orig(s, s.vp, p1) || [], dor = hasDisc ? (orig(s, s.vp, p2) || []) : [];
@@ -602,9 +604,13 @@
     res.edits.forEach(function (e) {
       var now = current(e);
       if (e.hide) { if (now !== undefined) cantHide++; return; }
-      if (now === undefined) { notOnPage++; return; }
+      if (e.disc) {
+        // a discount column: compare price by price; an empty one on a plan with no discount is nothing to do
+        var was = now ? now[0] : null; if (was == null && e.value[0] == null || was === e.value[0]) { same++; return; }
+        if (cur(s, e.id, e.path.replace(/^discount\.prices/, v.path)) === undefined) { notOnPage++; return; }
+      } else if (now === undefined) { notOnPage++; return; }
       if (JSON.stringify(now) === JSON.stringify(e.value) || (empty(now) && empty(e.value))) { same++; return; }
-      var pid = e.kind === 'var' ? e.path.split('.')[0] : e.id, rest = e.kind === 'var' ? e.path.split('.').slice(1).join(' · ') : e.path.replace(/^premiums\./, 'premium · ').replace(/^discount\.prices\./, 'first year · ').replace(/\./g, ' · ');
+      var pid = e.kind === 'var' ? e.path.split('.')[0] : e.id, rest = e.kind === 'var' ? e.path.split('.').slice(1).join(' · ') : e.path.replace(/^premiums\./, 'premium · ').replace(/^discount\.prices\./, v.addDiscount ? 'discounted · ' : 'first year · ').replace(/\./g, ' · ');
       changes.push({ e: e, product: (byId[pid] && byId[pid].names[0]) || pid, what: rest, now: shortVal(now), next: shortVal(e.value) });
     });
     var notes = [];
@@ -624,7 +630,7 @@
     c.fields.forEach(function (f) {
       if (f.hidden) return;
       var o = orig(s, id, f.path);
-      if (o === undefined && f.path.indexOf('.') > 0 && get(rec(s, id).data, f.path.split('.')[0]) == null) return; // e.g. no offer on this product
+      if (o === undefined && !f.addable && f.path.indexOf('.') > 0 && get(rec(s, id).data, f.path.split('.')[0]) == null) return; // e.g. no offer on this product
       if (f.group !== lastGroup) { h += '<h3>' + esc(f.group) + '</h3>'; lastGroup = f.group; }
       var val = cur(s, id, f.path), changed = JSON.stringify(val) !== JSON.stringify(o);
       h += '<div class="field' + (changed ? ' changed' : '') + '"><label>' + esc(f.label) + '</label>';
@@ -917,6 +923,8 @@
     }
     if (t.id === 'addBuild') { addBuild(m, s, (m.vars || []).filter(function (x) { return x.v === '@add'; })[0]); return renderRight(); }
     if (t.id === 'addGo') { addGo(m, s, (m.vars || []).filter(function (x) { return x.v === '@add'; })[0]); return; }
+    if (t.id === 'discApply') return applyDiscount(s, discVar());
+    if (t.id === 'discRemove') return removeDiscount(s);
     if (t.id === 'xlCancel') { s.xl = null; return renderRight(); }
     if (t.dataset.ptagadd) { var pa = (cur(s, t.dataset.pid, 'tags') || []).slice(); pa.push(newTag(tagsField())); setP(s, t.dataset.pid, 'tags', pa); return all(); }
     if (t.dataset.ptagdel != null) { var pd = cur(s, t.dataset.pid, 'tags').slice(); pd.splice(+t.dataset.ptagdel, 1); setP(s, t.dataset.pid, 'tags', pd); return all(); }
@@ -943,7 +951,52 @@
     if (t.dataset.stagdel != null) { var sd = cur(s, s.sel, 'tags').slice(); sd.splice(+t.dataset.stagdel, 1); setP(s, s.sel, 'tags', sd); return all(); }
     if (t.dataset.tagdel != null) { var tg2 = cur(s, s.sel, 'tags').slice(); tg2.splice(+t.dataset.tagdel, 1); setP(s, s.sel, 'tags', tg2); return all(); }
   });
-  function setP(s, id, path, v) { s.fields[id] = s.fields[id] || {}; s.fields[id][path] = v; s.copied = false; }
+  function setP(s, id, path, v) {
+    s.fields[id] = s.fields[id] || {}; s.copied = false;
+    // where PCT can add a discount, it is always one edit: the whole block, so add / type / remove never overlap
+    var dv = /^discount\./.test(path) ? discVar() : null;
+    if (dv) { var d = JSON.parse(JSON.stringify(cur(s, id, 'discount') || newDiscount(dv))); setPath(d, path.slice(9), v); s.fields[id].discount = d; return; }
+    s.fields[id][path] = v;
+  }
+  /* ---------- discounts PCT adds themselves (PA, Clara 2026-12-28) ---------- */
+  function discVar() { return (mod().vars || []).filter(function (x) { return x.addDiscount; })[0]; }
+  function newDiscount(v) { return { label: v.addDiscount.label, firstYear: null, prices: {} }; }
+  // every full premium × (1 − pct%), to the cent; no pct = empty boxes to type into
+  function discountPrices(full, pct) {
+    var out = {};
+    Object.keys(full || {}).forEach(function (a) { Object.keys(full[a] || {}).forEach(function (g) {
+      (out[a] = out[a] || {})[g] = (full[a][g] || []).map(function (x) { return x == null || pct == null ? null : Math.round(x * (100 - pct)) / 100; });
+    }); });
+    return out;
+  }
+  function applyDiscount(s, v) {
+    var raw = $('discPct').value.trim(), pct = raw === '' ? null : Number(raw), had = cur(s, s.vp, 'discount');
+    if (pct !== null && !(pct > 0 && pct < 100)) { s.discErr = 'Type the % off as a number between 1 and 99, e.g. 10 for 9折.'; return renderRight(); }
+    if (had && pct === null) { s.discErr = 'Type the % off first, e.g. 10 for 9折.'; return renderRight(); }
+    var d = had ? JSON.parse(JSON.stringify(had)) : newDiscount(v);
+    d.prices = discountPrices(cur(s, s.vp, v.path) && curData(s, s.vp)[v.path], pct);
+    s.discErr = ''; setP(s, s.vp, 'discount', d); all();
+  }
+  function removeDiscount(s) {
+    var id = s.vp, e = s.fields[id] = s.fields[id] || {}, off = curData(s, id).offer; s.discErr = '';
+    if (orig(s, id, 'discount') == null) delete e.discount; else e.discount = null;
+    // the end date belonged to the discount unless there is an offer text or code using it
+    if (off && !off.text && !off.code) { if (orig(s, id, 'offer.end') == null) delete e['offer.end']; else e['offer.end'] = null; }
+    s.copied = false; all();
+  }
+  function discountPanel(s, v) {
+    var d = cur(s, s.vp, 'discount'), fy = d ? d.firstYear : null, end = cur(s, s.vp, 'offer.end') || '';
+    var h = '<div class="card"><h2>Discount 折扣</h2>';
+    h += '<p class="hint">' + (d ? 'The card shows the discounted price with the full premium struck through.' : 'This plan has no discount. Type the % off and the tool works out every age and occupation, or leave it empty and type or paste the prices yourself.') + '</p>';
+    h += '<div class="row" style="align-items:flex-end"><div class="field" style="flex:1;min-width:140px"><label for="discPct">% off (10 = 9折)</label><input type="text" inputmode="decimal" id="discPct" placeholder="e.g. 10"></div>' +
+      '<div class="field"><button class="btn primary" id="discApply">' + (d ? 'Recalculate all prices' : 'Add discount') + '</button></div>' + (d ? '<div class="field"><button class="btn" id="discRemove">Remove discount</button></div>' : '') + '</div>';
+    if (s.discErr) h += '<div class="msg err">' + esc(s.discErr) + '</div>';
+    if (d) h += '<div class="row" style="align-items:flex-start"><div class="field" style="flex:1;min-width:220px"><label for="discYear">Discount applies to</label><select id="discYear">' +
+      (typeof fy === 'boolean' ? '' : '<option value="">Choose…</option>') +
+      '<option value="every"' + (fy === false ? ' selected' : '') + '>Every year, renewals too (年繳保費)</option><option value="first"' + (fy === true ? ' selected' : '') + '>First year only (首年年繳保費)</option></select><div class="hint">Check the provider\'s terms. This is the wording next to the price.</div></div>' +
+      '<div class="field" style="flex:1;min-width:180px"><label for="discEnd">Last day 優惠截止</label><input type="date" id="discEnd" value="' + esc(end) + '"><div class="hint">After this day the page goes back to the full premium by itself. Same date as "Offer ends" in the product form.</div></div></div>';
+    return h + '</div>';
+  }
   function setV(s, v, path, value) { s.vedits[v + '|' + path] = { v: v, path: path, value: value }; s.copied = false; }
   document.addEventListener('input', function (e) {
     var t = e.target; if (S.modIdx == null) return; var s = st(), m = mod();
@@ -957,7 +1010,7 @@
     }
     if (t.dataset.pstag != null) { var ps = cur(s, t.dataset.pid, 'tags').slice(); ps[+t.dataset.pstag] = t.value; setP(s, t.dataset.pid, 'tags', ps); return soft(); }
     if (t.dataset.ptag != null) { var pt = cur(s, t.dataset.pid, 'tags').map(function (x) { return Object.assign({}, x); }); pt[+t.dataset.ptag][t.dataset.k] = t.value; setP(s, t.dataset.pid, 'tags', pt); return soft(); }
-    if (t.dataset.tpath) { var ta = (cur(s, t.dataset.pid, t.dataset.tpath) || []).slice(); ta[+t.dataset.ti] = t.value === '' ? NaN : Number(t.value); setP(s, t.dataset.pid, t.dataset.tpath, ta); return soft(); }
+    if (t.dataset.tpath) { var ta = (cur(s, t.dataset.pid, t.dataset.tpath) || []).slice(); ta[+t.dataset.ti] = t.value === '' ? (/^discount\./.test(t.dataset.tpath) && discVar() ? null : NaN) : Number(t.value); setP(s, t.dataset.pid, t.dataset.tpath, ta); return soft(); }
     if (t.dataset.path) {
       var ty = t.dataset.type, val = t.value;
       if (ty === 'number') val = val === '' ? NaN : Number(val);
@@ -1003,7 +1056,9 @@
       rwSet(s, pv0, pd0, pk, 'products', rwProducts(s, (pd0[pk] && pd0[pk].products) || [], pl)); return renderRight();
     }
     if (t.id === 'rp') { s.rp = t.value; return renderRight(); }
-    if (t.id === 'vp') { s.vp = t.value; return renderRight(); }
+    if (t.id === 'discYear') { setP(s, s.vp, 'discount.firstYear', t.value === '' ? null : t.value === 'first'); return soft(); }
+    if (t.id === 'discEnd') { setP(s, s.vp, 'offer.end', t.value || null); return soft(); }
+    if (t.id === 'vp') { s.discErr = ''; s.vp = t.value; return renderRight(); }
     if (t.id === 'vg') { s.vg = t.value; return renderRight(); }
     if (t.dataset.toggle) { setP(s, s.sel, t.dataset.toggle, t.checked); return all(); }
     // fields that decide where a product shows (e.g. OSI badge) re-sort the ranking once you leave the field

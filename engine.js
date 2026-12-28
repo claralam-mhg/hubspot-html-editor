@@ -128,7 +128,7 @@
       return q + v.replace(/\\/g, '\\\\').replace(new RegExp(q, 'g'), '\\' + q).replace(/\n/g, '\\n').replace(/\r/g, '') + q;
     }
     if (Array.isArray(v)) return '[' + v.map(function (x) { return lit(x, quote); }).join(',') + ']';
-    if (typeof v === 'object') return '{' + Object.keys(v).map(function (k) { return (/^[A-Za-z_$][\w$]*$/.test(k) ? k : lit(k)) + ':' + lit(v[k], quote); }).join(',') + '}';
+    if (typeof v === 'object') return '{' + Object.keys(v).map(function (k) { return (quote === '"' ? lit(k, '"') : /^[A-Za-z_$][\w$]*$/.test(k) ? k : lit(k)) + ':' + lit(v[k], quote); }).join(',') + '}';
     throw new Error('Cannot write value of type ' + typeof v);
   }
 
@@ -243,7 +243,7 @@
           while (k > 0 && !(holder = nodeAt(rec.node, parts.slice(0, k).join('.')))) k--;
           if (holder && holder.type === 'literal' && holder.value === null) {
             if (ed[path] === '' || ed[path] == null) return; // null already shows nothing
-            var f = filled[holder.start] || (filled[holder.start] = { node: holder, value: {} }), o = f.value;
+            var f = filled[holder.start] || (filled[holder.start] = { node: holder, value: Object.assign({}, (cfg.nullShapes || {})[parts.slice(0, k).join('.')]) }), o = f.value;
             parts.slice(k, -1).forEach(function (p) { o = o[p] || (o[p] = {}); });
             o[parts[parts.length - 1]] = ed[path];
             return;
@@ -461,6 +461,11 @@
       if (!old) { out.push({ product: cfg.productLabel(r.data), field: 'New product', before: '', after: 'Added (id ' + r.id + ')' }); return; }
       cfg.fields.forEach(function (f) {
         var x = getPath(old.data, f.path), y = getPath(r.data, f.path);
+        // a whole discount added or removed: one line, not every price
+        if (f.type === 'table' && f.whole && (x == null) !== (y == null)) {
+          var count = function (tb) { var n = 0, lo = Infinity, hi = 0; Object.keys(tb).forEach(function (a) { Object.keys(tb[a] || {}).forEach(function (g) { (tb[a][g] || []).forEach(function (v) { if (typeof v === 'number') { n++; lo = Math.min(lo, v); hi = Math.max(hi, v); } }); }); }); return n + ' prices' + (n ? ', HK$' + lo + ' to HK$' + hi : ''); };
+          out.push({ product: cfg.productLabel(r.data), field: f.label, before: x == null ? 'No discount' : count(x), after: y == null ? 'Removed: full price only' : 'Added: ' + count(y) }); return;
+        }
         if (f.type === 'table') { leafDiff(x, y, '', function (p, a, b) { out.push({ product: cfg.productLabel(r.data), field: f.label + ' ' + p.replace(/\./g, ' · '), before: show(a), after: show(b) }); }); return; }
         if (f.path in (cfg.defaults || {})) { if (x === undefined) x = cfg.defaults[f.path]; if (y === undefined) y = cfg.defaults[f.path]; }
         if (JSON.stringify(x) !== JSON.stringify(y)) out.push({ product: cfg.productLabel(r.data), field: f.label, before: show(x, f), after: show(y, f) });
@@ -476,6 +481,7 @@
   }
   function show(v, f) {
     if (v == null) return '';
+    if (f && f.labels && f.labels[String(v)]) return f.labels[String(v)];
     if (f && f.type === 'toggle') return v ? 'On (shown)' : 'Off (hidden)';
     if (Array.isArray(v)) return v.map(function (i) { return i && typeof i === 'object' ? (i.zh || i.en || JSON.stringify(i)) : String(i); }).join(' · ');
     if (typeof v === 'object') return v.zh || v.en || JSON.stringify(v);

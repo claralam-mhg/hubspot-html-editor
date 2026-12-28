@@ -365,7 +365,7 @@
       liveUrl: 'https://www.moneyhero.com.hk/zh/insurance/personal-accident',
       hubspotPage: 'Personal Accident 個人意外 — 繁中',
       shortcuts: [
-        { label: 'Premiums', file: '08 product data', tab: '@premiums' },
+        { label: 'Premiums & discounts', file: '08 product data', tab: '@premiums' },
         { label: 'Ranking, show/hide & offers', file: '08 product data', tab: 'products' },
         { label: 'Tags', file: '08 product data', tab: '@tags' },
         { label: 'Logos', file: '09 behaviour', tab: 'LOGOS' }
@@ -375,14 +375,15 @@
         { file: '03 hero', editor: 'content', fingerprint: 'MODULE 03 —', find: 'MODULE 03 — Hero', what: 'Hero heading and intro' },
         { file: '05 results + products', editor: 'content', fingerprint: 'MODULE 05 —', find: 'MODULE 05 — Results bar + sidebar + product list', what: 'Results bar, filters (投保年齡, 職業類別, 醫療保障, 保險公司) and the product list container' },
         { file: '07 overlays', editor: 'content', fingerprint: 'MODULE 07 —', find: 'MODULE 07 — Tooltip, compare tray', what: 'Tooltip, compare tray, compare pop-up, filter sheet' },
-        { file: '08 product data', editor: 'products', fingerprint: 'MODULE 08 —', find: 'MODULE 08 — Product data', what: 'Ranking, show/hide, remove, plan names, 醫療保障 type, tags, offers, codes, offer end dates, apply links, premiums',
+        { file: '08 product data', editor: 'products', fingerprint: 'MODULE 08 —', find: 'MODULE 08 — Product data', what: 'Ranking, show/hide, remove, plan names, 醫療保障 type, tags, offers, codes, offer end dates, apply links, premiums, discounts',
           vars: [{ v: '@tags', title: 'Tags 標籤', kind: 'productTags', field: 'tags' },
-            { v: '@premiums', title: 'Premiums 保費', kind: 'productRates', path: 'premiums', discPath: 'discount.prices', tiersPath: 'deductibleTiers',
+            { v: '@premiums', title: 'Premiums & discounts 保費及折扣', kind: 'productRates', path: 'premiums', discPath: 'discount.prices', tiersPath: 'deductibleTiers',
+              addDiscount: { label: '優惠價' }, discLabel: '折後價 Discounted',
               priceLabel: '保費 Premium (HK$/yr)', groupLabel: '職業類別 Occupation',
               hint: 'Annual premium in HK$ by age, for the occupation class chosen above. An empty box means the plan is not offered for that age and occupation (PRODUCT NOT SHOWN): the page hides the plan there. To stop offering a plan at an age, use "Edit code directly".',
               // the Premium sheet lists ages 18-80 for each occupation in this order; a pasted column runs on into the next class
               groupOrder: ['家庭主婦或退休人士', '文職', '戶外工作 (非體力勞動工作)', '少量體力勞動工作', '體力勞動工作', '高危工作'],
-              excel: { expect: ['pa'], how: 'In the Personal Accident RP Product Details Excel, open the "Premium" sheet, click the corner above row 1 to select the whole sheet, copy, and paste below. Plans are matched by the name in row 2.' } }],
+              excel: { expect: ['pa'], how: 'In the Personal Accident RP Product Details Excel, open the "Premium" sheet, click the corner above row 1 to select the whole sheet, copy, and paste below. Plans are matched by the name in row 2. A "Discounted Premium" column is read as that plan\'s discount.' } }],
           note: 'Coverage rows, policy documents and new plans → "Edit code directly". This module is long code, so the form is the easier way in.' },
         { file: '09 behaviour', editor: 'scripts', fingerprint: 'MODULE 09 —', find: 'MODULE 09 — Behaviour', what: 'Provider logos. The rest is page behaviour.',
           vars: [{ v: 'LOGOS', title: 'Provider logos', kind: 'map', hint: 'One https:// logo per provider, shown on every card of that provider.' }] }
@@ -411,13 +412,17 @@
           { path: 'planType', label: '醫療保障 Medical cover (filter)', group: 'Product', type: 'select', options: [
             { value: '需要醫療保障', label: '需要醫療保障 With medical cover' }, { value: '不需要醫療保障', label: '不需要醫療保障 Without medical cover' }] },
           { path: 'tags', label: 'Tags 標籤', group: 'Product', type: 'strtags' },
-          { path: 'offer.text', label: '優惠內容', group: 'Offer', type: 'textarea' },
-          { path: 'offer.code', label: '優惠碼 Promo code', group: 'Offer', type: 'text-null', pattern: '^[A-Za-z0-9_-]*$', patternMsg: 'Letters, numbers, - and _ only', hint: 'Leave empty if there is no code.' },
-          { path: 'offer.end', label: '優惠截止 Offer ends (YYYY-MM-DD)', group: 'Offer', type: 'text-null', pattern: '^(\\d{4}-\\d{2}-\\d{2})?$', patternMsg: 'Use YYYY-MM-DD, e.g. 2026-11-30', hint: 'The offer hides after this date.' },
+          { path: 'offer.text', addable: true, label: '優惠內容', group: 'Offer', type: 'textarea' },
+          { path: 'offer.code', addable: true, label: '優惠碼 Promo code', group: 'Offer', type: 'text-null', pattern: '^[A-Za-z0-9_-]*$', patternMsg: 'Letters, numbers, - and _ only', hint: 'Leave empty if there is no code.' },
+          { path: 'offer.end', addable: true, label: '優惠截止 Offer ends (YYYY-MM-DD)', group: 'Offer', type: 'text-null', pattern: '^(\\d{4}-\\d{2}-\\d{2})?$', patternMsg: 'Use YYYY-MM-DD, e.g. 2026-11-30', hint: 'After this date the offer hides and any discounted price goes back to the full premium.' },
           { path: 'url', label: '投保連結 Apply link', group: 'Link', type: 'url', hint: 'Full https:// link from the provider. Until it is filled in, the card shows 投保連結待提供.' },
-          { path: 'premiums', label: 'Premium', type: 'table', hidden: true }
+          { path: 'premiums', label: 'Premium', type: 'table', hidden: true },
+          // added, edited and removed in the Premiums tab (2026-12-28)
+          { path: 'discount.prices', label: 'Discounted premium', type: 'table', hidden: true, whole: true },
+          { path: 'discount.firstYear', label: 'Discount applies to', hidden: true, labels: { 'true': 'First year only (首年年繳保費)', 'false': 'Every year (年繳保費)' } }
         ],
         tableFields: ['premiums', 'discount.prices'],
+        nullShapes: { offer: { code: null, text: null, end: null } },
         required: ['id', 'providerId', 'insurer', 'name'],
         urlFields: ['url'],
         enums: { planType: ['需要醫療保障', '不需要醫療保障'] },

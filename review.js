@@ -44,6 +44,7 @@
       try { changes = E.changeList(s.original, out, cfg()); } catch (e) {}
       if (m.vars) { changes = changes.concat(varChanges(s.original, out, m, page)); if (s.mode !== 'code') rateWarnings(s.original, out, m).forEach(function (w) { res.warnings.push(w); }); }
       if (m.vars) { var rw = rewardChecks(page, m, s.original, out, s.today); res.errors = res.errors.concat(rw.errors); res.warnings = res.warnings.concat(rw.warnings); }
+      if (m.vars) { var dc = discountChecks(page, m, s.original, out); res.errors = res.errors.concat(dc.errors); res.warnings = res.warnings.concat(dc.warnings); }
       if (m.vars) { var tb = tierBadges(page, m, s.original, out, s.today); changes = changes.concat(tb.changes); res.warnings = res.warnings.concat(tb.warnings); }
     } else if ((m.editor === 'content' || m.editor === 'banner') && s.mode !== 'code') {
       res.errors = res.errors.concat(M.htmlFieldErrors(s.fields, s.edits));
@@ -205,6 +206,33 @@
         var show = function (bs) { return bs ? bs.map(function (b) { return tl(b) + ' −' + b.off + '%'; }).join(' · ') : '(none)'; };
         res.changes.push({ product: label, field: '保費 −XX% badges (age ' + a + ', ' + k + ')', before: o ? show(badges(o, a, k)) : '(new plan)', after: show(badges(p, a, k)) });
       }
+    });
+    return res;
+  }
+  /* Discounts PCT adds themselves (PA, 2026-12-28). Only plans whose discount, premiums or end date changed. */
+  function discountChecks(page, m, original, out) {
+    var res = { errors: [], warnings: [] }, v = (m.vars || []).filter(function (x) { return x.addDiscount; })[0];
+    if (!v) return res;
+    var A, B; try { A = E.load(original, page.data).records; B = E.load(out, page.data).records; } catch (e) { return res; }
+    var old = {}; A.forEach(function (r) { old[r.id] = r.data; });
+    B.forEach(function (r) {
+      var p = r.data, o = old[r.id] || {}, d = p.discount, label = page.data.productLabel(p), key = function (x) { return JSON.stringify([x.discount, x.premiums, x.offer && x.offer.end]); };
+      if (!d || key(p) === key(o)) return;
+      var full = get(p, v.path) || {}, disc = d.prices || {}, n = 0, high = [], none = [], orphan = [];
+      Object.keys(full).forEach(function (a) { Object.keys(full[a] || {}).forEach(function (g) {
+        (full[a][g] || []).forEach(function (f, i) {
+          if (f == null) return; var x = disc[a] && disc[a][g] ? disc[a][g][i] : null, where = 'age ' + a + ' ' + g;
+          if (x == null) none.push(where); else { n++; if (x >= f) high.push(where + ' (HK$' + x + ' vs HK$' + f + ')'); }
+        });
+      }); });
+      Object.keys(disc).forEach(function (a) { Object.keys(disc[a] || {}).forEach(function (g) { if ((disc[a][g] || []).some(function (x) { return x != null; }) && !(full[a] && full[a][g] && full[a][g][0] != null)) orphan.push('age ' + a + ' ' + g); }); });
+      var some = function (l) { return l.slice(0, 3).join('; ') + (l.length > 3 ? ' and ' + (l.length - 3) + ' more' : ''); };
+      if (!n) { res.errors.push(label + ': the discount has no prices. Type them in, or press Remove discount.'); return; }
+      if (high.length) res.errors.push(label + ': the discounted price is not lower than the full premium at ' + some(high) + '.');
+      if (typeof d.firstYear !== 'boolean') res.errors.push(label + ': choose whether the discount is for the first year only or every year (Premiums tab).');
+      if (none.length) res.warnings.push(label + ': no discounted price at ' + some(none) + ' — the full premium shows there.');
+      if (orphan.length) res.warnings.push(label + ': a discounted price at ' + some(orphan) + ' has no full premium, so it will not show.');
+      if (!(p.offer && p.offer.end)) res.warnings.push(label + ': the discount has no end date, so it stays on the page until someone removes it.');
     });
     return res;
   }

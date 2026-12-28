@@ -38,7 +38,7 @@ Lets MoneyHero's PCT team change HubSpot comparison pages (ranking, offers, tags
 | `pages.js` | pages, their modules (in live order), field labels, rules |
 | `app.js` + `app.src.html` | the screen; `build.mjs` bundles everything into one HTML file |
 | `scripts/snapshot.mjs` | reads the live pages into `live/<page>.json` (run by the GitHub job) |
-| `test.mjs` + `fixtures/` | 282 tests against real modules, saved copies of each live page, and real RP Product Details Excel exports |
+| `test.mjs` + `fixtures/` | 290 tests against real modules, saved copies of each live page, and real RP Product Details Excel exports |
 | `design/` | MoneyHero design-system fonts and tokens (from the `mhg-design` skill) |
 
 ```bash
@@ -57,6 +57,8 @@ GitHub pauses scheduled jobs in a repo with no commits for 60 days. If the live 
 Life Insurance (繁中 + EN), Critical Illness, Overseas Student Insurance, VHIS. VHIS product data (module 08) is edited here, not from the Excel (2026-10-15).
 
 **Personal Accident 個人意外** (2026-11-30, new vertical, built in `projects/mh_pa`): same layout as VHIS. Product data (08) covers plan name, 醫療保障 type (the filter), tags, offer, apply link, ranking and premiums by age × 職業類別; the Premiums tab imports the PA Excel "Premium" sheet (plans matched by the row-2 name; "PRODUCT NOT SHOWN" never removes a price that is on the page). 09 behaviour edits provider logos. Coverage rows, documents and new plans are "Edit code directly". The live URL in pages.js (`/zh/insurance/personal-accident`) is the planned slug until the page is published.
+
+**PA discounts 折扣** (2026-12-28): PCT adds a discount to any PA plan in product-data › Premiums & discounts. Pick the plan, type the % off (the tool fills every age and occupation, to the cent) or leave it empty and type/paste prices, choose *every year* or *first year only* (the wording next to the price), set the last day, copy. *Remove discount* goes back to the full premium. The Excel import reads the "Discounted Premium" columns. Blocked: no wording chosen, no prices, a discounted price that is not lower. Warned: no last day, ages without a discounted price. The page shows this from module 09 of 28 Dec 2026 onwards. The offer text, code and end date boxes now also show on plans that have no offer yet.
 
 **OSI rewards 獎賞** (2026-11-30): product-data › Rewards tab edits `var REWARDS` (filter text, accordion title, gift value, image, last day, T&C link, tick list of eligible plans) and adds new rewards. It shows each reward's ad link (`?reward=<code>`); the code is locked once created. Optional tab: a product-data module from before the 30 Nov page update has no REWARDS and still opens. Blocks unknown plan ids, non-https links, bad dates and bad codes; warns when a live reward has no T&C.
 

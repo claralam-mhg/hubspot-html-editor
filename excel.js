@@ -254,8 +254,14 @@
      "PRODUCT NOT SHOWN" or blank means the plan does not take that age / occupation. */
   function importPA(rows, products) {
     var res = result('pa'), h = headerRow(rows, ['age', 'occupation']), N = rows[h - 1] || [], seen = {}, groups = [];
-    for (var c = 2; c < N.length; c++) if (N[c]) groups.push({ name: N[c], col: c });
-    groups.forEach(function (g) { g.m = matchName(g.name, products, providerAt(rows[h - 2], g.col)); });
+    // 28/12 layout: a "Discounted Premium" column next to the plan's "Premium" column, same plan name in both
+    var discCols = [];
+    for (var c = 2; c < N.length; c++) if (N[c]) (/discount/i.test(rows[h][c] || '') ? discCols : groups).push({ name: N[c], col: c });
+    groups.forEach(function (g) {
+      g.m = matchName(g.name, products, providerAt(rows[h - 2], g.col));
+      var d = discCols.filter(function (x) { return norm(x.name) === norm(g.name); })[0]; if (d) { g.disc = d.col; d.used = true; }
+    });
+    discCols.forEach(function (d) { if (!d.used) res.notes.push('"' + d.name + '" has a Discounted Premium column but no Premium column, so its discount was skipped.'); });
     oneEach(groups, res);
     groups.forEach(function (g) { noteMatch(res, seen, g.name, g.m, products); });
     rows.slice(h + 1).forEach(function (r) {
@@ -265,6 +271,10 @@
         var path = 'premiums.' + age + '.' + occ, v = num(r[g.col]);
         if (v === null || isNaN(v)) { res.edits.push({ kind: 'field', id: g.m.id, path: path, value: null, hide: true }); return; }
         res.edits.push({ kind: 'field', id: g.m.id, path: path, value: [Math.round(v * 100) / 100] });
+        if (g.disc == null) return;
+        // "NO DISCOUNT", blank or any other text = no discounted price for this row
+        var dv = num(r[g.disc]);
+        res.edits.push({ kind: 'field', id: g.m.id, path: 'discount.prices.' + age + '.' + occ, value: [dv === null || isNaN(dv) ? null : Math.round(dv * 100) / 100], disc: true });
       });
     });
     return res;

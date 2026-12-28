@@ -885,6 +885,53 @@ console.log('\nPA 個人意外 (new vertical, 2026-11-30)');
   });
 }
 
+console.log('\nPA discounts added by PCT (Clara, 2026-12-28)');
+{
+  const X = require('./excel.js');
+  const page = PAGES.find(p => p.key === 'pa'), pc = page.data, pdm = page.modules.find(m => m.editor === 'products');
+  const PD = fs.readFileSync(path.join(here, 'fixtures/pa-2026-12-28/08-product-data.html'), 'utf8'), D = E.load(PD, pc);
+  const get = (o, p) => p.split('.').reduce((x, k) => x == null ? x : x[k], o), plan = (html, id) => E.load(html, pc).records.find(r => r.id === id).data;
+  const rv = fields => R.review(page, pdm, { mode: 'form', original: PD, doc: D, order: D.records.map(r => r.id).sort((a, b) => plan(PD, a).rank - plan(PD, b).rank), fields, base: PD, vedits: {}, today: '2026-12-28' });
+  const FWD = 'fwd-mysafe', AXA = 'axa-smartprotect-basic';
+  const cut = (id, pct) => JSON.parse(JSON.stringify(plan(PD, id).premiums), (k, v) => typeof v === 'number' ? Math.round(v * (100 - pct)) / 100 : v);
+  const disc = (extra = {}) => ({ label: '優惠價', firstYear: false, prices: cut(FWD, 10), ...extra });
+  t('discount on a plan that has none → browser sees it, other plans untouched, one line in the change list', () => {
+    const r = rv({ [FWD]: { discount: disc(), 'offer.end': '2027-01-31' } }); assert(r.res.ok, r.res.errors.join('; ')); eq(r.res.warnings.length, 0, r.res.warnings.join());
+    const p = runModule(r.out).DATA.products, f = p.find(x => x.id === FWD); eq(f.discount.prices['30']['文職'][0], 675); eq(f.discount.firstYear, false);
+    eq(JSON.stringify(f.offer), '{"code":null,"text":null,"end":"2027-01-31"}');
+    eq(JSON.stringify(p.filter(x => x.id !== FWD)), JSON.stringify(runModule(PD).DATA.products.filter(x => x.id !== FWD)));
+    const c = r.changes.filter(c => /Discounted premium/.test(c.field)); eq(c.length, 1); assert(/^Added: \d+ prices/.test(c[0].after), c[0].after); eq(r.changes.length, 3, JSON.stringify(r.changes.map(c => c.field)));
+  });
+  t('the new code is still plain JSON inside var DATA, and opens again in the tool', () => {
+    const o = rv({ [FWD]: { discount: disc() } }).out; JSON.parse(o.slice(o.indexOf('var DATA = ') + 11, o.indexOf(';\n/* PCT')));
+    const D2 = E.load(o, pc); eq(E.build(D2, {}), o);
+    const o2 = E.build(D2, { fields: { [FWD]: { 'offer.text': '限時9折', 'offer.code': 'MH10' } } }); eq(plan(o2, FWD).offer.code, 'MH10');
+  });
+  t('an offer end date set first, then a promo code in a later session → both kept', () => {
+    const o = E.build(D, { fields: { [FWD]: { 'offer.end': '2027-01-31' } } }), o2 = E.build(E.load(o, pc), { fields: { [FWD]: { 'offer.code': 'MH10' } } });
+    eq(JSON.stringify(plan(o2, FWD).offer), '{"code":"MH10","text":null,"end":"2027-01-31"}');
+  });
+  t('blocked: no wording chosen, no prices, or a discounted price that is not lower', () => {
+    const bad = (d, re) => { const r = rv({ [FWD]: { discount: d } }); assert(!r.res.ok && re.test(r.res.errors.join()), r.res.errors.join() || 'passed'); };
+    bad(disc({ firstYear: null }), /first year only or every year/); bad(disc({ prices: {} }), /has no prices/); bad(disc({ prices: cut(FWD, 0) }), /not lower than the full premium/);
+  });
+  t('warned, not blocked: no end date; some ages with no discounted price', () => {
+    const prices = cut(FWD, 10); prices['30']['文職'] = [null];
+    const r = rv({ [FWD]: { discount: disc({ prices }) } }); assert(r.res.ok, r.res.errors.join()); const w = r.res.warnings.join(' | '); assert(/no end date/.test(w) && /age 30 文職/.test(w), w);
+  });
+  t('raising a premium below its discount is caught too', () => { const r = rv({ [AXA]: { 'premiums.30.文職': [1000] } }); assert(!r.res.ok && /not lower/.test(r.res.errors.join()), 'passed'); });
+  t('remove the AXA discount → null, full price only, one line in the change list', () => {
+    const r = rv({ [AXA]: { discount: null, 'offer.end': null } }); assert(r.res.ok, r.res.errors.join()); eq(plan(r.out, AXA).discount, null); assert(r.changes.some(c => /^Removed/.test(c.after)), JSON.stringify(r.changes));
+  });
+  const prods = D.records.map(r => ({ id: r.id, names: [r.data.name], aliases: [], provider: [r.data.insurer, r.data.providerId], tiers: 1 }));
+  t('the 28/12 sheet (Discounted Premium columns) → full and discounted prices all match the page', () => {
+    const res = X.importSheet(fs.readFileSync(path.join(here, 'fixtures/excel/pa-premium-discounted.tsv'), 'utf8'), prods, { expect: ['pa'] }); assert(!res.error, res.error); eq(res.notes.length, 0, res.notes.join());
+    const by = Object.fromEntries(D.records.map(r => [r.id, r.data])); let full = 0, dis = 0;
+    res.edits.filter(e => !e.hide).forEach(e => { const c = get(by[e.id], e.path); if (e.disc) { eq(c ? c[0] : null, e.value[0], e.id + ' ' + e.path); if (c) dis++; } else { eq(JSON.stringify(c), JSON.stringify(e.value), e.id + ' ' + e.path); full++; } });
+    assert(full > 1500 && dis === 315, full + ' / ' + dis);
+  });
+}
+
 
 console.log('\nHide and remove, every page (Clara, 2026-12-08)');
 {
